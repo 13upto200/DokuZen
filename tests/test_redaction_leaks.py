@@ -140,6 +140,33 @@ def test_nothing_left_next_to_page_text(tmp_path, zusatz):
     assert "dieser satz bleibt." in _alles(ziel)
 
 
+@pytest.mark.parametrize("eigenes_objekt", [False, True])
+def test_layer_list_texts_are_cleared_and_state_is_kept(tmp_path, eigenes_objekt):
+    def ebenen(doc, seite):
+        aus, an = doc.add_ocg(NAME, on=False), doc.add_ocg("Sichtbar", on=True)
+        seite.insert_text((60, 300), "Zusatz aus", oc=aus)
+        seite.insert_text((60, 330), "Zusatz an", oc=an)
+        katalog = doc.pdf_catalog()
+        doc.xref_set_key(katalog, "OCProperties/D/Name", f"({NAME})")
+        doc.xref_set_key(katalog, "OCProperties/D/Order",
+                         f"[({NAME} \\(privat\\)) [{aus} 0 R] <{NAME.encode().hex()}> [{an} 0 R]]")
+        info = doc.get_new_xref()
+        doc.update_object(info, f"<</Creator({NAME})/Leer<<>>/Subtype/Artwork>>")
+        doc.xref_set_key(aus, "Usage", f"<</CreatorInfo {info} 0 R>>")
+        if eigenes_objekt:
+            neu = doc.get_new_xref()
+            doc.update_object(neu, doc.xref_get_key(katalog, "OCProperties")[1])
+            doc.xref_set_key(katalog, "OCProperties", f"{neu} 0 R")
+
+    quelle, ziel = _pdf(tmp_path / "in.pdf", ebenen), tmp_path / "out.pdf"
+    ergebnis = batch_redact(quelle, ziel, terms=[NAME])
+    assert ergebnis.success, ergebnis.error
+    assert _reste(ziel, NAME) == []
+    with fitz.open(str(ziel)) as doc:
+        assert {o["name"]: o["on"] for o in doc.get_ocgs().values()} == {"Ebene 1": False, "Ebene 2": True}
+        assert "Zusatz an" in doc[0].get_text() and "Zusatz aus" not in doc[0].get_text()
+
+
 def test_hidden_layer_stays_hidden_and_page_looks_the_same(tmp_path):
     quelle, ziel = tmp_path / "in.pdf", tmp_path / "out.pdf"
     doc = fitz.open()

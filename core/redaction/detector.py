@@ -424,6 +424,7 @@ def open_for_redaction(path: str):
         doc.bake()
         art, ebenen = doc.xref_get_key(doc.pdf_catalog(), "OCProperties")
         if art != "null":
+            ebenen = _clear_layer_texts(doc, ebenen)
             for nummer, xref in enumerate(doc.get_ocgs(), 1):
                 doc.xref_set_key(xref, "Name", f"(Ebene {nummer})")
             doc.xref_set_key(doc.pdf_catalog(), "OCProperties", "null")
@@ -441,6 +442,8 @@ def open_for_redaction(path: str):
 # Ersatztexte für Vorlesehilfen stehen in Objekten (/Alt, /ActualText) und in Markierungen
 # direkt im Seiteninhalt. /OC bleibt, sonst würden ausgeblendete Ebenen sichtbar.
 _TEXT = r"\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>"
+# (?<!<): eine leere Angabe <<>> ist kein Text
+_EBENENTEXT = re.compile(r"\((?:\\.|[^\\()])*\)|(?<!<)<[0-9A-Fa-f\s]*>", re.DOTALL)
 _ERSATZTEXT = re.compile(rf"/(?:ActualText|Alt)\s*(?:{_TEXT}|\d+ \d+ R)", re.DOTALL)
 _NAME = r"[^\s<>()\[\]{}/%]+"
 _ANGABEN = rf"<<(?:{_TEXT}|[^()<>])*>>"
@@ -455,6 +458,24 @@ _SEITE = {"Type", "Parent", "Resources", "Contents", "Group", "Rotate", "UserUni
           "MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox"}
 _FORM = {"Type", "Subtype", "FormType", "BBox", "Matrix", "Resources", "Group", "OC",
          "Length", "Filter", "DecodeParms"}
+
+
+def _clear_layer_texts(doc, ebenen: str) -> str:
+    """Leert Gruppenüberschriften, Namen und Zusatzangaben der Ebenenverwaltung, gibt deren Eintrag zurück."""
+    offen, gesehen = [ebenen], set()
+    while offen:
+        for xref in map(int, re.findall(r"(\d+) \d+ R\b", offen.pop())):
+            if xref in gesehen or not 0 < xref < doc.xref_length():
+                continue
+            gesehen.add(xref)
+            # Nur die Ebenenverwaltung selbst, keine Seiten, Schriften oder Datenströme.
+            if doc.xref_is_stream(xref) or doc.xref_get_key(xref, "Type")[1] not in ("null", "/OCG", "/OCMD"):
+                continue
+            objekt = doc.xref_object(xref, compressed=True)
+            offen.append(objekt)
+            if (neu := _EBENENTEXT.sub("()", objekt)) != objekt:
+                doc.update_object(xref, neu)
+    return _EBENENTEXT.sub("()", ebenen)
 
 
 def _remove_hidden_content(doc) -> None:
