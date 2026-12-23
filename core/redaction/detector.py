@@ -8,7 +8,6 @@ Erkennt sensible Daten für Schwärzung.
 
 import os
 import re
-import shutil
 import tempfile
 from typing import List, Set, Dict, Optional, Tuple
 from dataclasses import dataclass
@@ -69,7 +68,7 @@ class RedactionDetector(LoggerMixin):
         # non-word = keine Boundary) -> '+49'-Nummern wurden nie erkannt/geschwaerzt. (?<!\d) erfasst
         # zusaetzlich '+49' UND lockert die Boundary der 0/0049-Varianten (matcht jetzt auch z.B.
         # "abc0170...") -> mehr Treffer, für Redaction die sichere Richtung (eher mehr schwaerzen).
-        SensitiveType.PHONE: r'(?<!\d)(?:\+49|0049|0)[\s\-]?(?:\d[\s\-]?){9,14}\b',
+        SensitiveType.PHONE: r'(?<!\d)(?:\+49|0049|0)[\s\-/()]{0,2}(?:\d[\s\-/()]{0,2}){9,14}\b',
         SensitiveType.IBAN: r'\b[A-Z]{2}\d{2}[\s]?(?:\d{4}[\s]?){4}\d{2}\b',
         SensitiveType.DATE: r'\b\d{1,2}[.\-/]\d{1,2}[.\-/](?:\d{2}|\d{4})\b',
     }
@@ -166,10 +165,11 @@ class RedactionDetector(LoggerMixin):
             matches.extend(self._detect_patterns(text, page))
         
         if use_blacklist and self._blacklist:
+            # Die unscharfe Suche vergleicht nur Einzelwörter ab drei Zeichen. Mehrteilige
+            # und kurze Begriffe findet nur die genaue Suche, deshalb läuft sie immer mit.
+            matches.extend(self._detect_exact(text, page))
             if use_fuzzy and RAPIDFUZZ_AVAILABLE:
                 matches.extend(self._detect_fuzzy(text, page))
-            else:
-                matches.extend(self._detect_exact(text, page))
         
         # Whitelist-Filterung
         matches = self._filter_whitelist(matches)
@@ -206,27 +206,24 @@ class RedactionDetector(LoggerMixin):
     def _detect_exact(self, text: str, page: int) -> List[Match]:
         """Sucht exakte Blacklist-Treffer."""
         matches = []
-        text_lower = text.lower()
-        
+
         for word in self._blacklist:
-            start = 0
-            while True:
-                pos = text_lower.find(word, start)
-                if pos == -1:
-                    break
-                
+            # Ganze Wörter; Leerzeichen im Begriff passen auch auf Zeilenumbrüche.
+            muster = r"\s+".join(re.escape(teil) for teil in word.split())
+            if not muster:
+                continue
+            for m in re.finditer(rf"(?<!\w){muster}(?!\w)", text, re.IGNORECASE):
                 matches.append(Match(
-                    text=text[pos:pos+len(word)],
-                    start=pos,
-                    end=pos + len(word),
+                    text=m.group(),
+                    start=m.start(),
+                    end=m.end(),
                     type=SensitiveType.CUSTOM,
                     confidence=100.0,
                     page=page
                 ))
-                start = pos + 1
-        
+
         return matches
-    
+
     def _detect_fuzzy(self, text: str, page: int) -> List[Match]:
         """Fuzzy-Matching für Blacklist.
 
@@ -277,33 +274,20 @@ class RedactionDetector(LoggerMixin):
         ]
     
     def _deduplicate(self, matches: List[Match]) -> List[Match]:
-        """Entfernt überlappende Treffer."""
-        # BUGSWEEP-28 KRITISCH USER-REVIEW (NICHT auto-gefixt — Redaction-Reliability, Redesign noetig):
-        # Zwei gekoppelte PII-Leak-Risiken, die ein isolierter Fix hier NICHT schliesst:
-        #  (1) Tail-Verlust: bei Ueberlappung ersetzt ein kuerzerer, höher-konfidenter Match den
-        #      laengeren (z.B. "John Smith"(conf90) -> "John"(conf100)); "Smith" bleibt UNGESCHWAERZT.
-        #  (2) Kopplung an RedactionApplier.redact_pdf (~Z.329): der Applier VERWIRFT die hier
-        #      berechneten (start,end)-Offsets und sucht per page.search_for(match.text) NEU -> bei
-        #      internen Leerzeichen/Umbruechen (IBAN "DE89 3704 ...") liefert search_for [] -> KEINE
-        #      Schwaerzung, KEIN Fehler (gibt True zurück) -> sensible Daten bleiben im PDF.
-        # Echter Fix = per detektierter Span/Rect schwaerzen statt Text neu zu suchen (Architektur-
-        # Änderung, sicherheitskritisch) -> dem User zur Entscheidung vorgelegt, hier bewusst belassen.
-        if not matches:
-            return matches
-        
-        # Nach Position sortieren
-        sorted_matches = sorted(matches, key=lambda m: (m.page, m.start, -m.end))
-        
-        result = [sorted_matches[0]]
-        for match in sorted_matches[1:]:
-            last = result[-1]
-            
-            # Überlappung prüfen
-            if match.page != last.page or match.start >= last.end:
-                result.append(match)
-            elif match.confidence > last.confidence:
-                result[-1] = match
-        
+        """Entfernt Treffer, die vollständig in einem anderen liegen.
+
+        Überlappende Treffer bleiben beide erhalten, sonst bliebe ein Rest ungeschwärzt.
+        Eigene Begriffe bleiben immer: Wird der umgebende Treffertyp abgewählt, zählen sie noch.
+        """
+        result: List[Match] = []
+        cover: Optional[Match] = None
+        for match in sorted(matches, key=lambda m: (m.page, m.start, -m.end)):
+            contained = cover is not None and match.page == cover.page and match.end <= cover.end
+            if contained and (match.type == cover.type or match.type != SensitiveType.CUSTOM):
+                continue
+            result.append(match)
+            if not contained:
+                cover = match
         return result
 
 
@@ -352,7 +336,7 @@ class RedactionApplier(LoggerMixin):
         doc = None
         temp_file = None
         try:
-            doc = self._fitz.open(input_path)
+            doc = open_for_redaction(input_path)
 
             # Matches nach Seite gruppieren
             by_page: Dict[int, List[Match]] = {}
@@ -364,6 +348,7 @@ class RedactionApplier(LoggerMixin):
             # Pro Seite schwaerzen
             for page_num, page_matches in by_page.items():
                 if page_num < 1 or page_num > doc.page_count:
+                    self.last_redaction_stats["missed"] += len(page_matches)
                     continue
 
                 page = doc[page_num - 1]
@@ -388,22 +373,19 @@ class RedactionApplier(LoggerMixin):
                 # Redactions anwenden
                 page.apply_redactions()
 
-            # Ohne Bereinigung blieben die alten Seiteninhalte als nicht mehr verknüpfte
-            # Objekte in der Datei lesbar, ebenso Titel und Autor in den Metadaten.
-            doc.set_metadata({})
-            doc.del_xml_metadata()
-            bereinigt = {"garbage": 4, "deflate": True, "clean": True}
+            _remove_hidden_content(doc)
 
-            # Speichern (mit In-Place-Unterstützung)
-            src = Path(input_path).resolve()
+            # Erst vollständig in eine Nebendatei schreiben, dann austauschen. garbage und clean
+            # entfernen die alten Seiteninhalte, die sonst als lose Objekte lesbar blieben.
             dst = Path(output_path).resolve()
             dst.parent.mkdir(parents=True, exist_ok=True)
-            if src == dst:
-                with tempfile.NamedTemporaryFile(dir=dst.parent, prefix="dokuzen_redact_", suffix=".tmp", delete=False) as tmp:
-                    temp_file = Path(tmp.name)
-                doc.save(str(temp_file), **bereinigt)
-            else:
-                doc.save(output_path, **bereinigt)
+            with tempfile.NamedTemporaryFile(dir=dst.parent, prefix="dokuzen_redact_", suffix=".tmp", delete=False) as tmp:
+                temp_file = Path(tmp.name)
+            doc.save(str(temp_file), garbage=4, deflate=True, clean=True)
+            doc.close()
+            doc = None
+            os.replace(temp_file, dst)
+            temp_file = None
 
             if self.last_redaction_stats["missed"]:
                 self.logger.warning(
@@ -418,24 +400,65 @@ class RedactionApplier(LoggerMixin):
 
         except Exception as e:
             self.logger.error(f"Schwaerzungsfehler: {e}")
-            if temp_file and temp_file.exists():
-                try:
-                    temp_file.unlink()
-                except Exception:
-                    pass
-            temp_file = None
             return False
         finally:
             if doc is not None:
                 doc.close()
-            if temp_file and temp_file.exists():
-                try:
-                    shutil.move(str(temp_file), str(Path(output_path).resolve()))
-                except Exception:
-                    pass
+            if temp_file is not None:
+                temp_file.unlink(missing_ok=True)
 
 
 # === Hilfsfunktionen ===
+
+def open_for_redaction(path: str):
+    """Öffnet eine PDF so, dass alles Sichtbare normaler Seiteninhalt ist.
+
+    Formularfelder und Kommentare tragen ihren Text zusätzlich in eigenen Objekten. Eine
+    Schwärzung würde sie nur überdecken. Erkennung und Schwärzung nutzen denselben Zustand.
+    """
+    import fitz
+
+    doc = fitz.open(path)
+    try:
+        doc.bake()
+    except Exception:
+        doc.close()
+        raise
+    return doc
+
+
+# Ersatztexte für Vorlesehilfen stehen in Objekten (/Alt, /ActualText) und in Markierungen
+# direkt im Seiteninhalt. /OC bleibt, sonst würden ausgeblendete Ebenen sichtbar.
+_TEXT = r"\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>"
+_ERSATZTEXT = re.compile(rf"/(?:ActualText|Alt)\s*(?:{_TEXT}|\d+ \d+ R)", re.DOTALL)
+_MARKIERUNG = re.compile(
+    rf"(/(?!OC\b)[^\s<>()\[\]{{}}/%]+)\s*(?:<<(?:{_TEXT}|<<(?:{_TEXT}|[^()<>])*>>|[^()<>])*>>|/[^\s<>()\[\]{{}}/%]+)\s*BDC\b".encode(),
+    re.DOTALL,
+)
+
+
+def _remove_hidden_content(doc) -> None:
+    """Entfernt, was neben dem Seiteninhalt noch Angaben enthalten kann."""
+    # Anhänge, Links, Skripte, Vorschaubilder und Metadaten. Die OCR-Textebene bleibt,
+    # geschwärzte Stellen sind darin bereits entfernt.
+    doc.scrub(hidden_text=False, redactions=False)
+    doc.set_toc([])
+    katalog = doc.pdf_catalog()
+    for schluessel in ("StructTreeRoot", "MarkInfo", "Names", "Dests", "PieceInfo", "AcroForm"):
+        doc.xref_set_key(katalog, schluessel, "null")
+    # Dieselben Angaben können auch an einzelnen Seiten, Bildern und Formen hängen.
+    seiteninhalte = {xref for page in doc for xref in page.get_contents()}
+    for xref in range(1, doc.xref_length()):
+        for schluessel in {"Metadata", "PieceInfo", "AF"} & set(doc.xref_get_keys(xref)):
+            doc.xref_set_key(xref, schluessel, "null")
+        objekt = doc.xref_object(xref, compressed=True)
+        if (neu := _ERSATZTEXT.sub("", objekt)) != objekt:
+            doc.update_object(xref, neu)
+        if xref in seiteninhalte or doc.xref_is_xobject(xref):
+            inhalt = doc.xref_stream(xref) or b""
+            if (neu := _MARKIERUNG.sub(rb"\1 BMC", inhalt)) != inhalt:
+                doc.update_stream(xref, neu)
+
 
 def char_bboxes_to_rects(char_bboxes: List[Tuple[float, float, float, float]]) -> List[Tuple[float, float, float, float]]:
     """
@@ -520,8 +543,7 @@ def redact_pdf(input_path: str, output_path: str,
     # Text extrahieren
     doc = None
     try:
-        import fitz
-        doc = fitz.open(input_path)
+        doc = open_for_redaction(input_path)
 
         detector = RedactionDetector()
         if blacklist_path:
@@ -540,18 +562,5 @@ def redact_pdf(input_path: str, output_path: str,
         if doc is not None:
             doc.close()
 
-    if all_matches:
-        applier = RedactionApplier()
-        return applier.redact_pdf(input_path, output_path, all_matches)
-
-    src = Path(input_path).resolve()
-    dst = Path(output_path).resolve()
-    if src != dst:
-        try:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
-        except Exception as e:
-            _logger.error(f"Kopier-Fehler in redact_pdf: {e}")
-            return False
-
-    return True
+    # Auch ohne Treffer: verborgene Inhalte und Metadaten entfernen.
+    return RedactionApplier().redact_pdf(input_path, output_path, all_matches)

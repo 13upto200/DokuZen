@@ -22,7 +22,7 @@ from PySide6.QtGui import QColor
 from utils.logger import LoggerMixin
 from core.redaction import (
     RedactionDetector, RedactionApplier, Match, SensitiveType,
-    extract_page_text_and_char_rects
+    extract_page_text_and_char_rects, open_for_redaction
 )
 from core.pdf import PDFReader
 
@@ -48,6 +48,8 @@ class RedactionDialog(QDialog, LoggerMixin):
         self._initial_file = initial_file
         
         self._setup_ui()
+        # Treffer gelten nur für die gescannte Datei.
+        self._input_path.textChanged.connect(self._reset_matches)
         
         if initial_file:
             self._input_path.setText(initial_file)
@@ -224,6 +226,13 @@ class RedactionDialog(QDialog, LoggerMixin):
         if path:
             self._blacklist_path.setText(path)
     
+    def _reset_matches(self):
+        """Verwirft alte Treffer, sobald eine andere Datei gewählt ist."""
+        self._matches.clear()
+        self._update_table()
+        self._btn_redact.setEnabled(False)
+        self._status.setText("Bitte die PDF scannen")
+
     def _on_scan(self):
         """Scannt PDF nach sensiblen Daten."""
         input_path = self._input_path.text().strip()
@@ -252,8 +261,7 @@ class RedactionDialog(QDialog, LoggerMixin):
         
         # PDF lesen und scannen
         try:
-            import fitz
-            doc = fitz.open(input_path)
+            doc = open_for_redaction(input_path)
             try:
                 self._matches.clear()
 
@@ -414,7 +422,8 @@ class RedactionDialog(QDialog, LoggerMixin):
                 self._status.setText(f"Geschwärzt: {len(selected)} Stellen")
                 QMessageBox.information(
                     self, "Erfolg",
-                    f"PDF geschwärzt:\n{output_path}\n\n{len(selected)} Stellen geschwärzt."
+                    f"PDF geschwärzt:\n{output_path}\n\n{len(selected)} Stellen geschwärzt.\n\n"
+                    "Bitte prüfen Sie die Datei selbst, bevor Sie sie weitergeben."
                 )
         else:
             self._status.setText("Fehler beim Schwärzen")
