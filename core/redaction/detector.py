@@ -277,13 +277,13 @@ class RedactionDetector(LoggerMixin):
         """Entfernt Treffer, die vollständig in einem anderen liegen.
 
         Überlappende Treffer bleiben beide erhalten, sonst bliebe ein Rest ungeschwärzt.
-        Eigene Begriffe bleiben immer: Wird der umgebende Treffertyp abgewählt, zählen sie noch.
+        Verschiedene Typen bleiben beide: Wird der umgebende Typ abgewählt, zählt der innere noch.
         """
         result: List[Match] = []
         cover: Optional[Match] = None
         for match in sorted(matches, key=lambda m: (m.page, m.start, -m.end)):
             contained = cover is not None and match.page == cover.page and match.end <= cover.end
-            if contained and (match.type == cover.type or match.type != SensitiveType.CUSTOM):
+            if contained and match.type == cover.type:
                 continue
             result.append(match)
             if not contained:
@@ -414,13 +414,24 @@ def open_for_redaction(path: str):
     """Öffnet eine PDF so, dass alles Sichtbare normaler Seiteninhalt ist.
 
     Formularfelder und Kommentare tragen ihren Text zusätzlich in eigenen Objekten. Eine
-    Schwärzung würde sie nur überdecken. Erkennung und Schwärzung nutzen denselben Zustand.
+    Schwärzung würde sie nur überdecken. Ausgeblendete Ebenen werden bis zum Speichern
+    eingeblendet, sonst bliebe ihr Text unerkannt. Erkennung und Schwärzung nutzen denselben Zustand.
     """
     import fitz
 
     doc = fitz.open(path)
     try:
         doc.bake()
+        art, ebenen = doc.xref_get_key(doc.pdf_catalog(), "OCProperties")
+        if art != "null":
+            for nummer, xref in enumerate(doc.get_ocgs(), 1):
+                doc.xref_set_key(xref, "Name", f"(Ebene {nummer})")
+            doc.xref_set_key(doc.pdf_catalog(), "OCProperties", "null")
+            # Neu öffnen, weil MuPDF den Ebenenzustand beim Öffnen festhält. Die Objektnummern bleiben gleich.
+            daten = doc.tobytes()
+            doc.close()
+            doc = fitz.open("pdf", daten)
+            doc.dokuzen_ebenen = ebenen
     except Exception:
         doc.close()
         raise
@@ -431,10 +442,19 @@ def open_for_redaction(path: str):
 # direkt im Seiteninhalt. /OC bleibt, sonst würden ausgeblendete Ebenen sichtbar.
 _TEXT = r"\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>"
 _ERSATZTEXT = re.compile(rf"/(?:ActualText|Alt)\s*(?:{_TEXT}|\d+ \d+ R)", re.DOTALL)
-_MARKIERUNG = re.compile(
-    rf"(/(?!OC\b)[^\s<>()\[\]{{}}/%]+)\s*(?:<<(?:{_TEXT}|<<(?:{_TEXT}|[^()<>])*>>|[^()<>])*>>|/[^\s<>()\[\]{{}}/%]+)\s*BDC\b".encode(),
-    re.DOTALL,
-)
+_NAME = r"[^\s<>()\[\]{}/%]+"
+_ANGABEN = rf"<<(?:{_TEXT}|[^()<>])*>>"
+for _ in range(4):  # verschachtelte Angaben, tiefer als in echten Dateien üblich
+    _ANGABEN = rf"<<(?:{_TEXT}|{_ANGABEN}|[^()<>])*>>"
+_MARKIERUNG = re.compile(rf"(/(?!OC\b){_NAME})\s*(?:{_ANGABEN}|/{_NAME})\s*(BDC|DP)\b".encode(), re.DOTALL)
+
+# Alles, was zur Darstellung nötig ist. Andere Einträge können Angaben enthalten und entfallen.
+_KATALOG = {"Type", "Version", "Extensions", "Pages", "OCProperties", "Lang", "PageLayout", "PageMode",
+            "ViewerPreferences", "OutputIntents"}
+_SEITE = {"Type", "Parent", "Resources", "Contents", "Group", "Rotate", "UserUnit",
+          "MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox"}
+_FORM = {"Type", "Subtype", "FormType", "BBox", "Matrix", "Resources", "Group", "OC",
+         "Length", "Filter", "DecodeParms"}
 
 
 def _remove_hidden_content(doc) -> None:
@@ -443,21 +463,28 @@ def _remove_hidden_content(doc) -> None:
     # geschwärzte Stellen sind darin bereits entfernt.
     doc.scrub(hidden_text=False, redactions=False)
     doc.set_toc([])
-    katalog = doc.pdf_catalog()
-    for schluessel in ("StructTreeRoot", "MarkInfo", "Names", "Dests", "PieceInfo", "AcroForm"):
-        doc.xref_set_key(katalog, schluessel, "null")
-    # Dieselben Angaben können auch an einzelnen Seiten, Bildern und Formen hängen.
+    erlaubt = {doc.pdf_catalog(): _KATALOG, **{page.xref: _SEITE for page in doc}}
     seiteninhalte = {xref for page in doc for xref in page.get_contents()}
     for xref in range(1, doc.xref_length()):
-        for schluessel in {"Metadata", "PieceInfo", "AF"} & set(doc.xref_get_keys(xref)):
-            doc.xref_set_key(xref, schluessel, "null")
+        schluessel = set(doc.xref_get_keys(xref))
+        if xref in erlaubt:
+            weg = schluessel - erlaubt[xref]
+        elif doc.xref_get_key(xref, "Subtype")[1] == "/Form":
+            weg = schluessel - _FORM
+        else:
+            weg = schluessel & {"Metadata", "PieceInfo", "AF"}
+        for eintrag in weg:
+            doc.xref_set_key(xref, eintrag, "null")
         objekt = doc.xref_object(xref, compressed=True)
         if (neu := _ERSATZTEXT.sub("", objekt)) != objekt:
             doc.update_object(xref, neu)
         if xref in seiteninhalte or doc.xref_is_xobject(xref):
             inhalt = doc.xref_stream(xref) or b""
-            if (neu := _MARKIERUNG.sub(rb"\1 BMC", inhalt)) != inhalt:
+            neu = _MARKIERUNG.sub(lambda m: m[1] + (b" BMC" if m[2] == b"BDC" else b" MP"), inhalt)
+            if neu != inhalt:
                 doc.update_stream(xref, neu)
+    if ebenen := getattr(doc, "dokuzen_ebenen", None):
+        doc.xref_set_key(doc.pdf_catalog(), "OCProperties", ebenen)
 
 
 def char_bboxes_to_rects(char_bboxes: List[Tuple[float, float, float, float]]) -> List[Tuple[float, float, float, float]]:
@@ -505,7 +532,12 @@ def extract_page_text_and_char_rects(page) -> Tuple[str, List[Optional[Tuple[flo
         Tuple (text_str, char_rects) mit len(text_str) == len(char_rects).
     """
     try:
-        raw = page.get_text("rawdict")
+        import fitz
+
+        # Auch Text außerhalb des Beschnitts, er wird beim Aufheben wieder sichtbar.
+        # Ligaturen einzeln, sonst findet „Hoffmann“ das Zeichen „ff“ nicht.
+        flags = fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_MEDIABOX_CLIP & ~fitz.TEXT_PRESERVE_LIGATURES
+        raw = page.get_text("rawdict", clip=fitz.INFINITE_RECT(), flags=flags)
     except Exception:
         return page.get_text(), []
 

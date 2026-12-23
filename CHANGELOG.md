@@ -11,7 +11,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **`core/redaction/detector.py`:** Geschwärzte Angaben werden jetzt vollständig aus der gespeicherten PDF entfernt. Bisher blieben sie in nicht mehr verknüpften Objekten der Datei auslesbar, ebenso Titel und Autor in den Metadaten. **Bereits geschwärzte Dateien bitte aus dem Original neu schwärzen.**
 - **`tests/test_redaction_permanent.py`:** Durchsucht jedes Objekt und die Metadaten der geschwärzten Datei, mit Negativkontrolle.
 
-- **Verborgene Angaben:** Formularfelder und Kommentare werden vor dem Schwärzen zu Seiteninhalt. Lesezeichen, Links, Anhänge, Skripte, Alternativtexte und Metadaten entfallen in der geschwärzten Kopie.
+- **Verborgene Angaben:** Formularfelder und Kommentare werden vor dem Schwärzen zu Seiteninhalt. Lesezeichen, Links, Anhänge, Skripte, Alternativtexte, Ebenennamen und Metadaten entfallen in der geschwärzten Kopie. Text außerhalb des Beschnitts und in ausgeblendeten Ebenen wird miterkannt und entfernt.
 - **Eigene Begriffe:** `--redact-terms` wirkte nicht, und Begriffe aus mehreren Wörtern („Firma XY“) wurden auch im Dialog nicht gefunden. Beides ist behoben, ebenso Telefonnummern wie `0170/1234567` und `(0761) 1234567`.
 - **Ehrliche Rückmeldung:** Lässt sich die Zieldatei nicht überschreiben oder bleibt ein Treffer ungeschwärzt, meldet die Kommandozeile einen Fehler. Ohne Treffer steht das im Ergebnis. Im Dialog verfallen alte Treffer, sobald eine andere Datei gewählt ist.
 - **`tests/test_redaction_leaks.py`:** Prüft jeden dieser Wege an echten PDF-Dateien.

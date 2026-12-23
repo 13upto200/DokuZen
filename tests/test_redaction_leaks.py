@@ -104,8 +104,31 @@ def _seitenmetadaten(doc, seite):
     doc.xref_set_key(seite.xref, "Metadata", f"{meta} 0 R")
 
 
+def _ausserhalb_des_beschnitts(doc, seite):
+    seite.insert_text((60, 20), f"Oben {NAME}, {MAIL}", fontsize=10)
+    seite.set_cropbox(fitz.Rect(0, 50, seite.rect.width, seite.rect.height))
+
+
+def _ausgeblendete_ebene(doc, seite):
+    ebene = doc.add_ocg(f"Notizen {NAME}", on=False)
+    seite.insert_text((60, 500), f"Versteckt {NAME}, {MAIL}", oc=ebene)
+
+
+def _markierungspunkt(doc, seite):
+    strom = doc.get_new_xref()
+    doc.update_object(strom, "<<>>")
+    doc.update_stream(strom, f"/Span <</A <</B <</C <</D ({NAME})>>>>>>>> DP".encode())
+    doc.xref_set_key(seite.xref, "Contents", "[" + " ".join(f"{x} 0 R" for x in [*seite.get_contents(), strom]) + "]")
+
+
+def _eigene_eintraege(doc, seite):
+    doc.xref_set_key(doc.pdf_catalog(), "PageLabels", f"<</Nums [0 <</P ({NAME})>>]>>")
+    doc.xref_set_key(doc.pdf_catalog(), "OpenAction", f"<</S/URI/URI(mailto:{MAIL})>>")
+    doc.xref_set_key(seite.xref, "Firma_Kunde", f"({NAME})")
+
+
 @pytest.mark.parametrize("zusatz", [
-    None, _formularfeld, _kommentare, _link, _lesezeichen, _anhang, _alternativtext, _ersatztext,
+    None, _ausserhalb_des_beschnitts, _ausgeblendete_ebene, _markierungspunkt, _eigene_eintraege, _formularfeld, _kommentare, _link, _lesezeichen, _anhang, _alternativtext, _ersatztext,
     _ersatztext_in_form, _seitenmetadaten,
 ])
 def test_nothing_left_next_to_page_text(tmp_path, zusatz):
@@ -131,6 +154,31 @@ def test_hidden_layer_stays_hidden_and_page_looks_the_same(tmp_path):
         with fitz.open(str(pfad)) as d:
             bilder.append(d[0].get_pixmap().samples)
     assert bilder[0] == bilder[1]
+
+
+def test_name_with_ligature_is_found(tmp_path):
+    schrift = fitz.Font("notos") if "notos" in fitz.fitz_fontdescriptors else fitz.Font("helv")
+    if not schrift.has_glyph(0xFB00):
+        pytest.skip("Keine Schrift mit Ligaturen vorhanden")
+    doc = fitz.open()
+    seite = doc.new_page()
+    seite.insert_font(fontname="F1", fontbuffer=schrift.buffer)
+    seite.insert_text((60, 80), "Frau Ho\ufb00mann kommt", fontname="F1")
+    doc.save(str(tmp_path / "in.pdf"))
+    doc.close()
+    ergebnis = batch_redact(tmp_path / "in.pdf", tmp_path / "out.pdf", terms=["Hoffmann"])
+    assert ergebnis.success and ergebnis.details["redacted_count"] == 1
+    assert _reste(tmp_path / "out.pdf", "Hoffmann") == []
+
+
+def test_date_is_found_when_only_dates_are_selected(tmp_path):
+    doc = fitz.open()
+    doc.new_page().insert_text((60, 80), "Termin 01/02/2024 10:30")
+    doc.save(str(tmp_path / "in.pdf"))
+    doc.close()
+    ergebnis = batch_redact(tmp_path / "in.pdf", tmp_path / "out.pdf", sensitive_types=["date"])
+    assert ergebnis.details["redacted_count"] == 1
+    assert _reste(tmp_path / "out.pdf", "01/02/2024") == []
 
 
 def test_custom_term_is_redacted_on_its_own(tmp_path):
