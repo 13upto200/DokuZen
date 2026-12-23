@@ -96,6 +96,7 @@ class TestSmartIngestRegressions(unittest.TestCase):
             self.assertTrue(Path(res.output_path).exists())
             self.assertTrue(res.output_path.endswith(".pdf"))
 
+    @unittest.skipUnless(os.name == "nt", "Groß-/Kleinschreibung ist nur unter Windows gleich")
     def test_windows_path_normalization_duplicate_detection(self):
         """Duplikatserkennung muss auf Windows unabhängig von Casing und Slash-Stil greifen."""
         pdf_file = self.root / "receipt.pdf"

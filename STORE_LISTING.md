@@ -16,7 +16,7 @@ keine Konten, keine Datenübertragung.
   und aufteilen.
 - **OCR:** Texterkennung in gescannten PDFs und Bildern (Tesseract-Engine,
   Offline-Betrieb).
-- **Schwärzung:** Vertrauliche Textbereiche dauerhaft unkenntlich machen.
+- **Schwärzung:** Sensible Angaben suchen und aus der PDF entfernen. Bitte jedes Ergebnis selbst prüfen.
 - **Konvertierung:** PDF ↔ Word/DOCX, Bilder in durchsuchbare PDFs umwandeln.
 - **Datei-Bibliothek:** Verwaltung und Vorschau Ihrer Dokumentensammlung mit
   Volltextsuche.
@@ -51,7 +51,7 @@ data transmission.
 - **PDF editing:** Add, remove, reorder, merge and split pages.
 - **OCR:** Text recognition in scanned PDFs and images (Tesseract engine,
   offline operation).
-- **Redaction:** Permanently obscure confidential text areas.
+- **Redaction:** Find sensitive text and remove it from the PDF. Please check every result yourself.
 - **Conversion:** PDF ↔ Word/DOCX, images to searchable PDFs.
 - **File library:** Manage and preview your document collection with full-text
   search.
@@ -85,7 +85,7 @@ sin nube, sin cuentas y sin transferencia de datos.
 - **Edición de PDF:** agregar, eliminar, reordenar, fusionar y dividir páginas.
 - **OCR:** reconocimiento de texto en PDF e imágenes escaneadas (motor Tesseract,
   funcionamiento sin conexión).
-- **Redacción:** ocultar permanentemente áreas de texto confidenciales.
+- **Redacción:** busca datos sensibles y los elimina del PDF. Compruebe usted mismo cada resultado.
 - **Conversión:** PDF ↔ Word/DOCX, imágenes a PDF con capacidad de búsqueda.
 - **Biblioteca de archivos:** gestión y vista previa de su colección de documentos
   con búsqueda de texto completo.
@@ -118,7 +118,7 @@ DokuZen 是专为 Windows 桌面设计的本地文档工作台。
 
 - **PDF 编辑:** 添加、删除、重新排序、合并与拆分页面。
 - **OCR 识别:** 扫描版 PDF 与图片的文字识别（基于 Tesseract 引擎，离线运行）。
-- **安全涂黑:** 永久遮盖敏感与机密文本区域。
+- **安全涂黑:** 查找敏感信息并从 PDF 中移除。请自行检查每个结果。
 - **格式转换:** PDF ↔ Word/DOCX，将图像转换为可搜索的 PDF。
 - **文件库管理:** 带全文检索的文档库管理与即时预览。
 - **批处理模式:** 同时自动化处理多个文档。
@@ -151,7 +151,7 @@ DokuZen は Windows デスクトップ向けの完全ローカル型ドキュメ
 - **PDF 編集:** ページの追加、削除、並べ替え、結合、分割。
 - **OCR テキスト認識:** スキャンした PDF や画像からの文字認識（Tesseract エンジン、
   オフライン動作）。
-- **黒塗り（墨消し）:** 機密テキスト領域を恒久的に不可逆マスキング。
+- **黒塗り（墨消し）:** 機密情報を検索し、PDF から削除します。結果は必ずご自身でご確認ください。
 - **フォーマット変換:** PDF ↔ Word/DOCX、画像を検索可能な PDF に変換。
 - **ドキュメント管理:** 全文検索に対応した文書ライブラリ管理とプレビュー。
 - **バッチ処理:** 複数ドキュメントの一括並行処理。
@@ -185,8 +185,7 @@ DokuZen — это локальная мастерская для работы �
   разделение страниц.
 - **OCR:** оптическое распознавание текста в сканированных PDF и изображениях
   (движок Tesseract, автономная работа).
-- **Скрытие данных (редкация):** необратимое удаление конфиденциальных текстовых
-  фрагментов.
+- **Скрытие данных (редкация):** поиск конфиденциальных данных и удаление их из PDF. Проверяйте каждый результат самостоятельно.
 - **Конвертация:** PDF ↔ Word/DOCX, преобразование изображений в PDF с поиском.
 - **Библиотека файлов:** организация и предпросмотр коллекции документов с
   полнотекстовым поиском.

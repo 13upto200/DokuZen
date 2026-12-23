@@ -7,7 +7,7 @@ DokuZen es un taller de documentos local para el escritorio de Windows. Todos lo
 Características principales:
 - Edición de PDF: agregar, eliminar, reordenar, fusionar y dividir páginas.
 - OCR: reconocimiento de texto en PDF e imágenes escaneadas (motor Tesseract, funcionamiento sin conexión).
-- Redacción: ocultar permanentemente áreas de texto confidenciales.
+- Redacción: busca datos sensibles y los elimina del PDF. Compruebe usted mismo cada resultado.
 - Conversión: PDF ↔ Word/DOCX, imágenes a PDF con capacidad de búsqueda.
 - Biblioteca de archivos: gestión y vista previa de su colección de documentos con búsqueda de texto completo.
 - Procesamiento por lotes: procese múltiples documentos simultáneamente.

@@ -24,7 +24,7 @@ This document specifies DokuZen's direct Python runtime dependencies as declared
 | Package | Requirement | SPDX License | Purpose & Architecture Role | Hardened Floor |
 |---|---|---|---|---|
 | **PySide6** | `PySide6>=6.5.0` | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` | Official Qt for Python GUI bindings and widget framework. | `>=6.5.0` |
-| **PyMuPDF** | `PyMuPDF>=1.24.0` | `AGPL-3.0-only` (or commercial Artifex) | High-speed PDF vector parsing, rendering, and text-layer extraction. | `>=1.24.0` |
+| **PyMuPDF** | `PyMuPDF>=1.24.2` | `AGPL-3.0-only` (or commercial Artifex) | High-speed PDF vector parsing, rendering, and text-layer extraction. | `>=1.24.0` |
 | **pikepdf** | `pikepdf>=8.15.1` | `MPL-2.0` | PDF decryption, structural repair, and QPDF bindings. | `>=8.15.1` |
 | **pillow** | `Pillow>=12.3.0` | `HPND-sell-variant / MIT-CMU` | Image format manipulation and transparency preservation. | `>=12.3.0` |
 | **pytesseract** | `pytesseract>=0.3.13` | `Apache-2.0` | Subprocess wrapper for local Tesseract OCR engine. | `>=0.3.13` |

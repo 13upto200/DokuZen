@@ -339,9 +339,9 @@ Así trata DokuZen sus documentos:
 
 <a id="redaction-check"></a>
 > [!WARNING]
-> **Compruebe usted mismo cada archivo censurado antes de compartirlo.** DokuZen detecta correos electrónicos, teléfonos, IBAN y fechas mediante patrones, y nombres u otros términos solo si usted los añade a la lista de bloqueo. Puede pasar algo por alto, por ejemplo grafías poco habituales, texto dentro de imágenes o escaneos sin capa de texto, escritura a mano o archivos adjuntos. Abra el resultado, busque en él los términos sensibles y conserve el original. La decisión y la responsabilidad de compartir un documento son suyas.
+> **Compruebe usted mismo cada archivo censurado antes de compartirlo.** DokuZen detecta correos electrónicos, teléfonos, IBAN y fechas mediante patrones, y nombres u otros términos solo si usted los añade a la lista de bloqueo. Puede pasar algo por alto, por ejemplo grafías poco habituales, texto dentro de imágenes o dibujos, escaneos sin capa de texto o escritura a mano. La copia censurada ya no contiene marcadores, enlaces, archivos adjuntos, scripts, textos alternativos ni título y autor, y los campos de formulario y los comentarios pasan a ser contenido normal de la página. Abra el resultado, busque en él los términos sensibles y conserve el original. La decisión y la responsabilidad de compartir un documento son suyas.
 >
-> **¿Ha censurado archivos PDF con la versión 1.0.1 o anterior?** El texto censurado podía seguir siendo legible en objetos sobrantes del archivo, y el título y el autor permanecían en los metadatos. Vuelva a censurar esos archivos desde el original con una versión más reciente y no comparta los antiguos.
+> **¿Ha censurado archivos PDF con la versión 1.0.1 o anterior?** El texto censurado podía seguir siendo legible en objetos sobrantes del archivo, y el título y el autor permanecían en los metadatos. También podían quedar sin censurar campos de formulario, comentarios, enlaces, marcadores y términos de varias palabras. Vuelva a censurar esos archivos desde el original con una versión más reciente y no comparta los antiguos.
 
 
 - **Procesamiento local (`INV-LOCAL-01`)**: Las operaciones con documentos, las conversiones y el OCR se ejecutan en su propio ordenador. DokuZen no tiene función de subida ni telemetría; una prueba busca módulos de red en el código fuente.

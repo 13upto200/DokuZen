@@ -339,9 +339,9 @@ How DokuZen handles your documents:
 
 <a id="redaction-check"></a>
 > [!WARNING]
-> **Check every redacted file yourself before you pass it on.** DokuZen finds e-mail addresses, phone numbers, IBANs and dates by pattern, and names or other terms only if you add them to the block list. It can miss things, for example unusual spellings, text inside images or scans without a text layer, handwriting, or attachments. Open the result, search it for the sensitive terms and keep the original. You are responsible for deciding whether a document may be shared.
+> **Check every redacted file yourself before you pass it on.** DokuZen finds e-mail addresses, phone numbers, IBANs and dates by pattern, and names or other terms only if you add them to the block list. It can miss things, for example unusual spellings, text inside images or drawings, scans without a text layer, or handwriting. The redacted copy no longer contains bookmarks, links, attachments, scripts, alternative texts, or title and author, and form fields and comments become plain page content. Open the result, search it for the sensitive terms and keep the original. You are responsible for deciding whether a document may be shared.
 >
-> **Redacted a PDF with version 1.0.1 or earlier?** Redacted text could still be read from leftover objects inside the file, and the title and author stayed in the metadata. Please redact those files again from the original with a newer version and do not pass on the old ones.
+> **Redacted a PDF with version 1.0.1 or earlier?** Redacted text could still be read from leftover objects inside the file, and the title and author stayed in the metadata. Form fields, comments, links, bookmarks and terms of several words could also be left unredacted. Please redact those files again from the original with a newer version and do not pass on the old ones.
 
 
 - **Local Processing (`INV-LOCAL-01`)**: Document operations, conversions and OCR run on your own computer. DokuZen has no upload function and no telemetry; a test checks the source code for network modules.
