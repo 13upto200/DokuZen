@@ -81,6 +81,13 @@ jobs:
         run: |
           python -m pytest tests/test_pdf_collection.py tests/test_collection_publication.py -v
 
+      - name: Run redaction tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONIOENCODING: utf-8
+        run: |
+          python -m pytest tests/test_redaction_permanent.py tests/test_redaction_leaks.py tests/test_redaction_applier_partial_match.py tests/test_redaction_span_rects.py -v
+
       - name: Run store-materials and readiness tests
         env:
           PYTHONIOENCODING: utf-8

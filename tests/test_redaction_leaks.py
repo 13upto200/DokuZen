@@ -154,7 +154,8 @@ def test_phrases_and_short_names_are_found(begriff, text):
 def test_short_term_does_not_hit_inside_words():
     detector = RedactionDetector()
     detector.add_to_blacklist(["Rot"])
-    assert detector.detect("Brot und Karotten") == []
+    # Die unscharfe Suche darf Ähnliches wie „Brot“ zusätzlich vorschlagen.
+    assert detector.detect("Brot und Karotten", use_fuzzy=False) == []
 
 
 def test_own_terms_survive_type_filter(tmp_path):

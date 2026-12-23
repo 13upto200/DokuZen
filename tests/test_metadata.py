@@ -125,7 +125,9 @@ def test_readme_badges_and_bilingual_parity():
         assert "SECURITY.md" in content
         assert "source-platform-smoke.yml" in content
         assert f"version-{project_version}-blue.svg" in content
-        assert re.search(r"pytest-\d+%20passed", content)
+        # Eine feste Testzahl veraltet still; das CI-Abzeichen zeigt den echten Stand.
+        assert "source-platform-smoke.yml/badge.svg" in content
+        assert not re.search(r"\d+%20passed", content)
         assert "NOTICE" in content
 
     # Language switcher presence
