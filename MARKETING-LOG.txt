@@ -11,30 +11,26 @@ Status: Production / Pfad B Discovered & Verified
 DokuZen is an all-in-one, local-first document and PDF desktop workstation built with Python 3.10-3.13
 and PySide6. It consolidates 22 discrete document processing, conversion, OCR, and redaction utilities
 into a single responsive interface, eliminating reliance on fragmented cloud SaaS tools and recurring
-subscription fees while maintaining a strict 100% Zero-Egress and unprivileged security architecture.
+subscription fees. Documents are processed locally and without administrator rights.
 
 2. Target Personas & High-Intent SEO Keywords
 ---------------------------------------------
-[PERSONA-01] Enterprise Privacy & Legal Compliance Auditors (GDPR / DSGVO, HIPAA, CCPA, ISO 27001)
-- Context: Legal counsels, compliance teams, healthcare data processors, and corporate auditors.
-- Pain Point: Cloud PDF platforms (Smallpdf, iLovePDF) transmit confidential documents, PII, and client
-  records to third-party servers, causing severe compliance breaches and data leaks.
-- DokuZen Solution: Guaranteed local processing (Zero-Egress), irreversible vector and raster black-fill
-  redaction, and non-elevated user-mode execution.
+[PERSONA-01] People Handling Confidential Documents
+- Context: Users who do not want to upload contracts, letters or records.
+- Pain Point: Online PDF services require an upload.
+- DokuZen Solution: Local processing without administrator rights; redaction as a tool whose results
+  users must check themselves.
 - High-Intent SEO Queries:
-  * "local pdf redaction tool gdpr compliant"
+  * "local pdf redaction tool"
   * "offline pdf pii sanitizer"
   * "desktop document anonymizer zero data egress"
-  * "safe legal document redaction software"
 
 [PERSONA-02] Desktop Power Users, Paralegals & Office Professionals
 - Context: Paralegals, administrative assistants, educators, and office workers managing heavy PDF workflows.
-- Pain Point: Adobe Acrobat Pro recurring subscriptions ($240+/year), slow application startup, bloated
-  background services, and disconnected single-purpose utilities.
+- Pain Point: Many separate single-purpose utilities.
 - DokuZen Solution: Unified 22-in-1 tool suite, fast multi-page PyMuPDF preview, global keyboard shortcuts
   (Ctrl+I, Ctrl+F, Ctrl+P), batch operations, and transparent PNG signature stamping.
 - High-Intent SEO Queries:
-  * "free alternative to adobe acrobat pro offline"
   * "fast desktop pdf merger and splitter"
   * "pyside6 document manager"
   * "pdf signature overlay desktop tool"
@@ -63,12 +59,12 @@ subscription fees while maintaining a strict 100% Zero-Egress and unprivileged s
   * "msix python desktop app"
   * "reproducible offline document workflow"
 
-3. 10-Dimension Comparative Matrix vs. 5 Alternatives
-------------------------------------------------------
+3. Properties
+-------------
 Invariants Evaluated:
-- INV-LOCAL-01: 100% Local-First & Zero-Egress Execution (0 remote server requests)
+- INV-LOCAL-01: Local processing, no upload function
 - INV-COST-02:  Free & Open-Source (AGPL-3.0) with No Recurring Subscription Fees
-- INV-PRIV-03:  Destructive PII Redaction (Irreversible Vector / Raster Blackout)
+- INV-PRIV-03:  Redaction removes marked text; users must check every result
 - INV-TOOL-04:  22-in-1 Tool Consolidation (OCR, Redact, Convert, Merge, Split, Sign, etc.)
 - INV-OCR-05:   Integrated Tesseract OCR with Searchable PDF Text Layer Generation
 - INV-PERF-06:  High-Performance Native Offscreen Rendering (PyMuPDF / Fitz C-bindings)
@@ -77,19 +73,7 @@ Invariants Evaluated:
 - INV-SECR-09:  Unprivileged Execution Guard (Runs as standard user, zero elevation)
 - INV-ARCH-10:  Open Portable Workspace State (dokuzen-workspace-v1.json Schema)
 
-Matrix Comparison:
-Dimension           | DokuZen 1.0.1 | Adobe Acrobat Pro | Smallpdf / iLovePDF | PDF24 Creator | Master PDF Editor | Okular / Evince
---------------------|---------------|-------------------|---------------------|---------------|-------------------|----------------
-INV-LOCAL-01 Local  | YES (Strict)  | Partial (Cloud)   | NO (Cloud SaaS)     | YES           | YES               | YES
-INV-COST-02 Price   | Free (AGPLv3) | $240+/yr sub      | $108+/yr sub        | Free (Freeware)| $70+ (Proprietary)| Free (GPL)
-INV-PRIV-03 Redact  | YES (Vector)  | YES               | NO (Upload Risk)    | Basic         | Partial           | NO
-INV-TOOL-04 22-in-1 | YES (22 tools)| YES (Bloated)     | Disconnected        | 15 tools      | Limited PDF only  | Viewer only (1-2)
-INV-OCR-05 OCR      | YES (Tesseract| YES (Proprietary) | Cloud-only          | YES           | Paid Edition Only | Via plugin only
-INV-PERF-06 Engine  | PyMuPDF/Fitz  | Native Engine     | Browser Latency     | Ghostscript   | Native C++        | Poppler
-INV-PLAT-07 Platforms| Win/Lin/Mac   | Win/Mac           | Web / Cloud         | Windows only  | Linux / Windows   | Linux / Win port
-INV-FMT-08 Convert  | Bidirectional | Proprietary       | Server-rendered     | Basic         | PDF only          | Export only
-INV-SECR-09 Sandbox | Non-Elevated  | Background Svcs   | Remote Multi-Tenant | Background Svc| Standard          | Standard
-INV-ARCH-10 State   | dokuzen-json  | Proprietary Cloud | Account Locked      | None          | None              | None
+Comparison with other products: removed on 2026-12-23 (not verified).
 
 4. Repository Topics on GitHub (20/20 Optimal Capacity)
 -------------------------------------------------------

@@ -207,9 +207,7 @@ def test_security_policy_bilingual_and_invariants():
     assert "## English" in content
     assert "Zero-Egress" in content
     assert "Non-Elevation" in content
-    assert "security@open-bricks.org" in content
-    assert "support@lukasgeiger.com" in content
-    assert "Security Advisories" in content
+    assert "/issues/new" in content
 
 
 def test_version_parity():
@@ -378,6 +376,17 @@ def test_personas_and_comparative_matrix_parity():
         assert inv in licenses_md, f"Missing {inv} in THIRD_PARTY_LICENSES.md"
 
 
+def test_readmes_ask_users_to_check_redactions_and_avoid_overclaims():
+    """READMEs must tell users to check redacted files and must not promise too much."""
+    for name in ("README.md", "README_de.md", "README_es.md", "README.es.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert '<a id="redaction-check"></a>' in text, name
+        assert "[!WARNING]" in text, name
+        for phrase in ("irreversib", "unwiderruflich", "rechtssicher", "gdpr compliant", "dsgvo konform",
+                       "100% Offline", "iLovePDF", "Adobe"):
+            assert phrase.lower() not in text.lower(), f"{phrase!r} in {name}"
+
+
 def test_statutory_liability_notice():
     """Verify German statutory liability limitation under § 521 BGB in READMEs."""
     readme_en = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -524,7 +533,7 @@ def test_taskplan_and_github_public_compliance():
     with open(ROOT / "store_package.json", "r", encoding="utf-8") as sf:
         store_data = json.load(sf)
     assert store_data.get("identity_name") == "Geiger.DokuZen"
-    assert store_data.get("version") == "1.0.1.0"
+    assert store_data.get("version") == "1.0.2.0"
 
     # Check Linux metainfo
     metainfo_path = ROOT / "packaging" / "linux" / "io.github.doc_bricks.DokuZen.metainfo.xml"

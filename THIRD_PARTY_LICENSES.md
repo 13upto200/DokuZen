@@ -65,7 +65,7 @@ This document specifies DokuZen's direct Python runtime dependencies as declared
 |---|---|---|---|
 | `INV-LOCAL-01` | 100% Zero-Egress Network Isolation | AST Static Scan in `tests/test_metadata.py` | PASS |
 | `INV-COST-02`  | Free and Open Source (AGPL-3.0) | License parity in `pyproject.toml` | PASS |
-| `INV-PRIV-03`  | Irreversible PII Redaction | Vector stream blackout test in `test_redaction_*.py` | PASS |
+| `INV-PRIV-03`  | Removal of marked text | Object and metadata scan in `test_redaction_permanent.py` | PASS |
 | `INV-TOOL-04`  | 22-in-1 Consolidator | UI module enumeration in `tests/` | PASS |
 | `INV-OCR-05`   | Tesseract OCR Integration | Subprocess execution test in `test_ocr_*.py` | PASS |
 | `INV-PERF-06`  | PyMuPDF High-Speed Engine | Memory and pixmap tests in `test_pdf_reader_*.py` | PASS |

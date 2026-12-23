@@ -5,12 +5,12 @@
 [English](README.md) · **Deutsch** · [Español](README_es.md)
 
 [![CI](https://github.com/doc-bricks/DokuZen/actions/workflows/source-platform-smoke.yml/badge.svg)](https://github.com/doc-bricks/DokuZen/actions/workflows/source-platform-smoke.yml)
-[![Pytest Status](https://img.shields.io/badge/pytest-527%20passed%20%7C%20100%25-brightgreen.svg)](https://docs.pytest.org/)
+[![Pytest Status](https://img.shields.io/badge/pytest-527%20passed-brightgreen.svg)](https://docs.pytest.org/)
 [![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![Platforms](https://img.shields.io/badge/plattform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/doc-bricks/DokuZen)
-[![Privacy](https://img.shields.io/badge/datenschutz-100%25%20Local--First%20%7C%20Zero--Egress-success.svg)](SECURITY.md)
+[![Privacy](https://img.shields.io/badge/datenschutz-lokale%20Verarbeitung-success.svg)](SECURITY.md)
 [![Security](https://img.shields.io/badge/sicherheit-Zweisprachige%20Policy%20%7C%20Non--Elevation-informational.svg)](SECURITY.md)
-[![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)](pyproject.toml)
+[![Version](https://img.shields.io/badge/version-1.0.2-blue.svg)](pyproject.toml)
 [![License AGPL-3.0](https://img.shields.io/badge/lizenz-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![Urheberrecht NOTICE](https://img.shields.io/badge/urheberrecht-NOTICE-blue.svg)](NOTICE)
 [![Ecosystem doc-bricks](https://img.shields.io/badge/ecosystem-doc--bricks-orange.svg)](https://github.com/doc-bricks)
@@ -33,8 +33,8 @@
 - 🏛️ [Systemarchitektur](#architecture)
 - 🔄 [Dokumenten- & PDF-Verarbeitungszyklus](#lifecycle)
 - ✨ [Funktionen & 22 Werkzeuge](#core-features)
-- 🎯 [Zielgruppen & SEO-Suchintentionen](#target-personas)
-- ⚖️ [Vergleichsmatrix vs. 5 Alternativen](#comparative-matrix)
+- 🎯 [Für wen DokuZen gedacht ist](#target-personas)
+- ⚖️ [Eigenschaften im Überblick](#comparative-matrix)
 - 🚀 [Installation & Schnellstart](#installation)
 - 🖥️ [GUI-CLI Startoptionen](#cli-entry-points)
 - 🌐 [Ökosystem & Geschwisterwerkzeuge](#ecosystem)
@@ -57,7 +57,7 @@
 |:---:|:---:|
 | ![Hauptansicht](screenshots/main.png)<br/><sub>**DokuZen Hauptansicht** — 3-Panel-Arbeitsbereich mit Bibliothekstaxonomie, Dokumentliste und hochauflösender Vorschau.</sub> | ![Bibliotheks-Taxonomie](screenshots/store/01_bibliothek.png)<br/><sub>**Dokumentenbibliothek** — Themenorganisation, Schlagwortfilterung und Lesestatus-Verwaltung.</sub> |
 | ![PDF-Vorschau](screenshots/store/02_pdf_vorschau.png)<br/><sub>**Hochgeschwindigkeits-PDF-Vorschau** — Mehrseitennavigation, stufenloser Zoom und natives PyMuPDF-Rendering.</sub> | ![Tesseract OCR Dialog](screenshots/store/03_ocr_dialog.png)<br/><sub>**OCR & Layoutextraktion** — Konvertierung von Bildscans in durchsuchbare PDFs mit Spracherkennung.</sub> |
-| ![Schwärzungs-Dialog](screenshots/store/04_schwaerzung.png)<br/><sub>**Permanente Schwärzung** — Regex- und bereichsbasierte PII-Anonymisierung mit sicherer Überdeckung.</sub> | ![Format-Konverter](screenshots/store/05_konvertierung.png)<br/><sub>**Format-Konverter** — Bidirektional DOCX ↔ PDF ↔ Markdown ↔ TXT mit RGBA-Transparenzerhaltung.</sub> |
+| ![Schwärzungs-Dialog](screenshots/store/04_schwaerzung.png)<br/><sub>**Schwärzung** — Findet sensible Angaben per Muster und Sperrliste und entfernt sie aus der PDF. Bitte jedes Ergebnis prüfen.</sub> | ![Format-Konverter](screenshots/store/05_konvertierung.png)<br/><sub>**Format-Konverter** — Bidirektional DOCX ↔ PDF ↔ Markdown ↔ TXT mit RGBA-Transparenzerhaltung.</sub> |
 | ![Batch-Verarbeitung](screenshots/store/06_batch_verarbeitung.png)<br/><sub>**Batch-Verarbeitung & Merger** — Mehrdatei-Zusammenführung, Aufteilung, Stempel und Signatur-Overlay.</sub> | *(Alle Screenshots in nativer 1080p High-Resolution-Qualität)* |
 
 ---
@@ -91,7 +91,7 @@ flowchart TD
     subgraph Storage ["Schicht 4: Lokale Dateisystem- & Isolationsgrenze"]
         STATE["dokuzen_state.json<br/>(Lokaler Benutzerstatus)"]
         WSEXPORT["dokuzen-workspace-v1.json<br/>(Redigierter portabler Arbeitsbereich)"]
-        FS["Lokale Dateisystemgrenze<br/>(Zero-Egress / Sandboxed Atomare Pfade)"]
+        FS["Lokale Dateisystemgrenze<br/>(Lokale Verarbeitung / Atomares Schreiben)"]
     end
 
     subgraph Distribution ["Schicht 5: Paketierungs- & Auslieferungsartefakte"]
@@ -152,8 +152,8 @@ sequenceDiagram
     end
 
     User->>GUI: Speichern / Exportieren auslösen
-    GUI->>FS: Atomares Schreiben auf lokale Festplatte (Zero Egress, geschlossene Dateihandles)
-    FS-->>User: Datei erfolgreich mit 100% Offline-Garantie gespeichert
+    GUI->>FS: Atomares Schreiben auf lokale Festplatte
+    FS-->>User: Datei lokal gespeichert
 ```
 
 ---
@@ -170,7 +170,7 @@ sequenceDiagram
 ### 📄 PDF-Werkstatt
 - **Zusammenführen & Teilen**: Beliebig viele PDFs zusammenfügen oder an flexiblen Seitengrenzen auftrennen.
 - **Tesseract OCR Integration**: Scans und Rasterbilder in durchsuchbare PDFs mit präzisen Textkoordinaten umwandeln.
-- **Datenschutz & Schwärzung**: Regex- und bereichsbasierte Schwärzung mit zerstörender Vektorüberdeckung sensibler Daten.
+- **Schwärzung**: Findet E-Mail-Adressen, Telefonnummern, IBANs und Datumsangaben per Muster sowie Ihre eigene Sperrliste und entfernt den markierten Text aus der PDF. [Bitte jedes Ergebnis selbst prüfen](#redaction-check).
 - **Signatur- & Stempel-Overlay**: Transparente PNG-Unterschriften und Prüfstempel auf Zielseiten einprägen.
 - **Kennwortentfernung**: Entschlüsselung kennwortgeschützter PDFs über `pikepdf` mit Sitzungsschlüssel-Isolierung.
 - **Seitentransformationen**: Verlustfreies Drehen, Randbeschnitt und Neuanordnung von Dokumentseiten.
@@ -195,67 +195,43 @@ sequenceDiagram
 ---
 
 <a id="target-personas"></a>
-## 🎯 Zielgruppen & SEO-Suchintentionen
+## 🎯 Für wen DokuZen gedacht ist
 
-DokuZen richtet sich an professionelle Anwender mit strikten Anforderungen an Datenschutz, Zuverlässigkeit und lokale Datenverarbeitung:
+DokuZen ist für Menschen, die Dokumente auf dem eigenen Rechner bearbeiten möchten:
 
-### `[PERSONA-01]` Datenschutzbeauftragte, Compliance-Prüfer & Juristen (DSGVO, HIPAA, CCPA, ISO 27001)
-- **Kontext:** Rechtsanwälte, Notariate, Wirtschaftsprüfer und Compliance-Teams mit strenger Geheimhaltungspflicht.
-- **Herausforderung:** Webbasierte Cloud-PDF-Dienste (Smallpdf, iLovePDF) übertragen vertrauliche Dokumente, Mandantenakten und Patientendaten unverschlüsselt auf Drittserver und verletzen das Berufsgeheimnis sowie Art. 44 ff. DSGVO.
-- **DokuZen-Lösung:** 100% Zero-Egress lokale Datenverarbeitung, unwiderrufliche Vektorschwärzung ohne Textrestbestände, rechtefreie Ausführung (`RunAsInvoker`) und saubere Deskriptorhygiene.
-- **Relevante SEO-Suchbegriffe:**
-  - `lokales pdf schwärzen dsgvo konform`
-  - `offline pdf pii datenschutz schwärzungstool`
-  - `desktop dokumenten anonymisierung zero egress`
-  - `rechtssichere pdf schwärzung software`
+### `[PERSONA-01]` Umgang mit vertraulichen Dokumenten
+- **Ausgangslage:** Sie möchten Verträge, Briefe oder Akten nicht zu einem Online-PDF-Dienst hochladen.
+- **Was DokuZen bietet:** Verarbeitung auf dem eigenen Rechner ohne Administratorrechte und Schwärzung als Hilfsmittel. Das Ergebnis zu prüfen und rechtliche Vorgaben wie die DSGVO einzuhalten, bleibt Ihre Aufgabe.
 
-### `[PERSONA-02]` Power-User, Rechtsanwaltsfachangestellte & Büroanwender
-- **Kontext:** Wissensarbeiter mit täglichem Eingang hunderter Verträge, Rechnungen und Schriftsätze.
-- **Herausforderung:** Hohe wiederkehrende Lizenzkosten für Adobe Acrobat Pro (über 240 €/Jahr), langsame Programmstarts, störende Hintergrundprozesse und unübersichtliche Einzellösungen.
-- **DokuZen-Lösung:** Ganzheitliche 22-in-1 Suite, blitzschnelle PyMuPDF-Vorschau, Tastatur-Shortcuts (`Strg+I`, `Strg+F`, `Strg+P`), Stapelverarbeitung und Signaturstempel.
-- **Relevante SEO-Suchbegriffe:**
-  - `kostenlose adobe acrobat pro alternative offline`
-  - `schneller desktop pdf merger und splitter`
-  - `pyside6 dokumentenverwaltung open source`
-  - `pdf signatur stempel desktop werkzeug`
+### `[PERSONA-02]` Büroarbeit
+- **Ausgangslage:** Sie bearbeiten viele Rechnungen, Formulare und Schreiben.
+- **Was DokuZen bietet:** 22 Werkzeuge in einem Fenster, PDF-Vorschau, Tastenkürzel (`Strg+I`, `Strg+F`, `Strg+P`), Stapelverarbeitung und Signaturstempel.
 
-### `[PERSONA-03]` Wissenschaftler, Archivare & Rechercheure
-- **Kontext:** Historiker, Bibliothekare und Open-Science-Forscher mit umfangreichen Sammlungen von Scans und Fachartikeln.
-- **Herausforderung:** Fehlende Durchsuchbarkeit in gescannten Altbeständen, unzureichende thematische Katalogisierung, Mojibake-Zeichensatzfehler und Abhängigkeit von proprietären Formaten.
-- **DokuZen-Lösung:** Integrierte Tesseract OCR mit automatischer Spracherkennung, persistente Themenkategorien mit Lesestatus, Zeichensatzreparatur und verlustfreier Export in Markdown/TXT.
-- **Relevante SEO-Suchbegriffe:**
-  - `open source ocr pdf such tool`
-  - `akademische dokumentenverwaltung local first`
-  - `tesseract ocr desktop gui python`
-  - `scans in durchsuchbare pdf umwandeln offline`
+### `[PERSONA-03]` Forschung und Archive
+- **Ausgangslage:** Sie sammeln Fachartikel und Scans und möchten sie wiederfinden.
+- **Was DokuZen bietet:** Texterkennung mit Tesseract, Themen mit Lesestatus, Reparatur fehlerhafter Zeichen und Export nach Markdown und TXT. Texterkennung macht Fehler, bitte vergleichen Sie wichtige Stellen mit dem Scan.
 
-### `[PERSONA-04]` Automatisierungs-Ingenieure & Systemintegratoren
-- **Kontext:** DevOps-Ingenieure, Systemadministratoren und Python-Entwickler mit lokalen Dokumenten-Pipelines.
-- **Herausforderung:** Unzuverlässige Cloud-APIs, herstellerspezifische Abhängigkeiten, Lecks bei temporären Dateihandles und komplexe Bereitstellung.
-- **DokuZen-Lösung:** Zweigleisige Paketierung (Windows Store MSIX + Linux PyInstaller Bundle), GUI-CLI Startparameter (`--import`, `--ocr`, `--redact`, `--merge`), standardisiertes `dokuzen-workspace-v1.json` Schema und automatisierte CI-Validierung.
-- **Relevante SEO-Suchbegriffe:**
-  - `portables linux pdf bundle`
-  - `python pdf automatisierung local first`
-  - `msix python desktop app`
-  - `reproduzierbarer offline dokumenten workflow`
+### `[PERSONA-04]` Automatisierung und Integration
+- **Ausgangslage:** Sie möchten Dokumente mit Skripten auf dem eigenen Rechner verarbeiten.
+- **Was DokuZen bietet:** Startparameter für die Kommandozeile (`--import`, `--ocr`, `--redact`, `--merge`), einen Modus ohne Oberfläche und ein offenes Exportformat (`dokuzen-workspace-v1.json`).
 
 ---
 
 <a id="comparative-matrix"></a>
-## ⚖️ Vergleichsmatrix vs. 5 Alternativen
+## ⚖️ Eigenschaften im Überblick
 
-| Invariante / Merkmal | DokuZen 1.0.1 | Adobe Acrobat Pro | Smallpdf / iLovePDF | PDF24 Creator | Master PDF Editor | Okular / Evince |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **INV-LOCAL-01: Zero-Egress Datenschutz** | ✅ **100% Lokal** | ⚠️ Cloud-Sync | ❌ Cloud-Upload | ✅ Lokal Nativ | ✅ Lokal Nativ | ✅ Lokal Nativ |
-| **INV-COST-02: Kostenmodell & Lizenz** | ✅ **Kostenfrei (AGPLv3)** | ❌ 240+ €/Jahr Abo | ❌ 108+ €/Jahr Abo | ⚠️ Freeware (Proprietär) | ❌ 70+ € Einmalkauf | ✅ Kostenfrei (GPL) |
-| **INV-PRIV-03: Zerstörende Schwärzung** | ✅ **Vektor-Blackout** | ✅ Ja | ❌ Server-Risiko | ⚠️ Basis | ⚠️ Eingeschränkt | ❌ Keine |
-| **INV-TOOL-04: Werkzeug-Bündelung** | ✅ **22 Werkzeuge** | ⚠️ Überladene Suite | ⚠️ Getrennte Tools | ⚠️ 15 Werkzeuge | ⚠️ Nur PDF-Editor | ❌ Nur Anzeigeprogramm |
-| **INV-OCR-05: Tesseract OCR-Schicht** | ✅ **Nativ integriert** | ⚠️ Proprietäre OCR | ❌ Cloud-Queue | ✅ Basis-OCR | ❌ Nur in Kaufversion | ⚠️ Nur via Plugin |
-| **INV-PERF-06: Schnelle Render-Engine** | ✅ **PyMuPDF / Fitz** | ✅ Natives C++ | ❌ Browser-Latenz | ⚠️ Ghostscript | ✅ Natives C++ | ✅ Poppler |
-| **INV-PLAT-07: Plattform-Parität** | ✅ **Win / Linux / Mac** | ⚠️ Nur Win / Mac | ⚠️ Nur Browser | ❌ Nur Windows | ⚠️ Linux / Windows | ⚠️ Nativ für Linux |
-| **INV-FMT-08: Format-Konverter** | ✅ **Bidirektional** | ⚠️ Proprietär | ⚠️ Server-Rendering | ⚠️ Basis | ❌ Nur PDF | ❌ Nur Export |
-| **INV-SECR-09: Unprivilegierte Ausführung**| ✅ **RunAsInvoker** | ❌ Hintergrunddienste| ❌ Fremdserver | ⚠️ Hintergrunddienst | ✅ Standardbenutzer | ✅ Standardbenutzer |
-| **INV-ARCH-10: Portabler Export** | ✅ **dokuzen-json v1** | ❌ Cloud-Lock-in | ❌ Account-Zwang | ❌ Keine | ❌ Keine | ❌ Keine |
+| Merkmal | DokuZen 1.0.2 |
+|---|---|
+| **INV-LOCAL-01: Verarbeitung** | Auf dem eigenen Rechner, keine Upload-Funktion |
+| **INV-COST-02: Preis und Lizenz** | Kostenlos, Open Source (AGPL-3.0-or-later) |
+| **INV-PRIV-03: Schwärzung** | Entfernt markierten Text; [bitte jedes Ergebnis prüfen](#redaction-check) |
+| **INV-TOOL-04: Werkzeuge** | 22 Werkzeuge in einer Anwendung |
+| **INV-OCR-05: Texterkennung** | Tesseract (wird separat installiert) |
+| **INV-PERF-06: PDF-Technik** | PyMuPDF |
+| **INV-PLAT-07: Plattformen** | Windows, Linux, macOS |
+| **INV-FMT-08: Formate** | DOCX, PDF, Markdown, TXT, Bilder |
+| **INV-SECR-09: Rechte** | Läuft ohne Administratorrechte |
+| **INV-ARCH-10: Export** | Offenes Format `dokuzen-workspace-v1.json` |
 
 ---
 
@@ -331,7 +307,7 @@ python main.py --headless --info dok.pdf --json
 ```
 
 > [!NOTE]
-> **Automationsgrenze:** DokuZen unterstützt sowohl interaktive Desktop-Abläufe als auch automatisierte Headless-Operationen via `--headless`/`--batch`. Alle Operationen unterliegen ausnahmslos der Zero-Egress-Garantie (`INV-LOCAL-01`). Remote REST-APIs werden erst bei explizitem Bedarf mit geprüften Sicherheitsmodellen umgesetzt.
+> **Automationsgrenze:** DokuZen unterstützt sowohl interaktive Desktop-Abläufe als auch automatisierte Headless-Operationen via `--headless`/`--batch`. Alle Operationen laufen lokal (`INV-LOCAL-01`). Remote REST-APIs werden erst bei explizitem Bedarf mit geprüften Sicherheitsmodellen umgesetzt.
 
 ---
 
@@ -342,7 +318,7 @@ DokuZen ist Teil des **`doc-bricks`** Ökosystems unter dem gemeinsamen Dach von
 
 | Repository | Zweck | Status |
 |---|---|---|
-| [doc-bricks/DokuZen](https://github.com/doc-bricks/DokuZen) | All-in-One Dokumenten- und PDF-Verwaltungssuite | Aktiv / 1.0.1 |
+| [doc-bricks/DokuZen](https://github.com/doc-bricks/DokuZen) | All-in-One Dokumenten- und PDF-Verwaltungssuite | Aktiv / 1.0.2 |
 | [doc-bricks/CleanMarkdown](https://github.com/doc-bricks/CleanMarkdown) | Ablenkungsfreier Markdown-Editor & PDF-Berichtsgenerator | Aktiv / 1.0.0 |
 | [doc-bricks/FormularErstellen](https://github.com/doc-bricks/FormularErstellen) | Interaktiver Designer für PDF- und AcroForm-Formulare | Aktiv / 1.5.0 |
 | [doc-bricks/UniversalDocsGrabber](https://github.com/doc-bricks/UniversalDocsGrabber) | Automatisierter IMAP-Dokumenteneingang & PWA-Hub | Aktiv / 1.1.4 |
@@ -361,12 +337,19 @@ DokuZen ist Teil des **`doc-bricks`** Ökosystems unter dem gemeinsamen Dach von
 <a id="privacy-security"></a>
 ## 🔒 Datenschutz & Sicherheitsinvarianten
 
-DokuZen unterliegt kompromisslosen Sicherheits- und Privatsphäre-Standards:
+So geht DokuZen mit Ihren Dokumenten um:
 
-- **100% Local-First & Zero-Egress (`INV-LOCAL-01`)**: Sämtliche Dokumentenoperationen, Konvertierungen und OCR-Verarbeitungen erfolgen lokal auf Ihrer CPU/GPU. Es werden keinerlei Daten oder Telemetriedaten übertragen.
+<a id="redaction-check"></a>
+> [!WARNING]
+> **Prüfen Sie jede geschwärzte Datei selbst, bevor Sie sie weitergeben.** DokuZen findet E-Mail-Adressen, Telefonnummern, IBANs und Datumsangaben anhand von Mustern, Namen und andere Begriffe nur, wenn Sie sie in die Sperrliste eintragen. Dabei kann etwas übersehen werden, zum Beispiel ungewöhnliche Schreibweisen, Text in Bildern oder Scans ohne Textebene, Handschrift oder Dateianhänge. Öffnen Sie das Ergebnis, suchen Sie darin nach den sensiblen Begriffen und bewahren Sie das Original auf. Ob ein Dokument weitergegeben werden darf, entscheiden und verantworten Sie.
+>
+> **Schon PDFs mit Version 1.0.1 oder älter geschwärzt?** Geschwärzter Text konnte in übrig gebliebenen Objekten der Datei lesbar bleiben, Titel und Autor standen weiter in den Metadaten. Bitte schwärzen Sie diese Dateien mit einer neueren Version aus dem Original neu und geben Sie die alten nicht weiter.
+
+
+- **Lokale Verarbeitung (`INV-LOCAL-01`)**: Dokumentenoperationen, Konvertierungen und Texterkennung laufen auf Ihrem eigenen Rechner. DokuZen hat keine Upload-Funktion und keine Telemetrie; ein Test durchsucht den Quellcode nach Netzwerkmodulen.
 - **Rechtefreie Ausführung (`INV-SECR-09`)**: DokuZen benötigt und beansprucht keine administrativen Rechte (`RunAsInvoker`).
-- **Zerstörende Schwärzung (`INV-PRIV-03`)**: Schwärzungen erfolgen direkt im PDF-Vektorstrom und Pixelraster, wodurch eine Rekonstruktion geschwärzter Inhalte ausgeschlossen ist.
-- **Saubere Dateihandle-Hygiene**: Alle temporären Zwischendateien werden nach Abschluss der Operation atomar gelöscht und Dateideskriptoren deterministisch geschlossen.
+- **Schwärzung (`INV-PRIV-03`)**: Gefundener und markierter Text wird aus der Seite entfernt und nicht nur überdeckt, die Datei wird ohne übrig gebliebene Objekte, Titel und Autor neu geschrieben. Was nicht gefunden wurde, bleibt in der Datei.
+- **Temporäre Dateien**: Zwischendateien werden nach Abschluss eines Vorgangs entfernt.
 
 Details entnehmen Sie der Sicherheitsrichtlinie in [`SECURITY.md`](SECURITY.md).
 
@@ -378,7 +361,7 @@ Details entnehmen Sie der Sicherheitsrichtlinie in [`SECURITY.md`](SECURITY.md).
 DokuZen verfügt über eine umfangreiche Testsuite mit Unit-Tests, GUI-Rauchtests, Verschlüsselungsprüfungen und Metadatenparität:
 
 ```bash
-# Gesamte Testsuite ausführen (514 Tests, 100% bestanden)
+# Testsuite ausführen
 python -m pytest
 
 # Offscreen-Plattform Rauchtests durchführen
@@ -430,7 +413,7 @@ direkt `store_package/DokuZen/AppxManifest.xml`.
 <a id="linux-bundle"></a>
 ## 🐧 Portables Linux-Bundle
 
-DokuZen bietet einen reproduzierbaren PyInstaller-onedir Paketierungspfad für Linux. Ein dedizierter Workflow erstellt `DokuZen-1.0.1-linux-<architektur>.tar.gz` inklusive Anwendung, Assets, sechssprachigem Katalog, Konfiguration, Desktop-Entry und AppStream-Metadaten.
+DokuZen bietet einen reproduzierbaren PyInstaller-onedir Paketierungspfad für Linux. Ein dedizierter Workflow erstellt `DokuZen-1.0.2-linux-<architektur>.tar.gz` inklusive Anwendung, Assets, sechssprachigem Katalog, Konfiguration, Desktop-Entry und AppStream-Metadaten.
 
 ```bash
 # Metadaten- und Vertragsprüfung auf jedem Host
@@ -449,7 +432,7 @@ Tesseract bleibt eine optionale externe Abhängigkeit; DokuZen startet auch ohne
 
 DokuZen enthält eine integrierte Exportfunktion (`Strg+Umschalt+E` oder **Datei → Arbeitsbereich exportieren...**), die einen portablen, redigierten Arbeitsbereich nach dem `dokuzen-workspace-v1` Schema erzeugt:
 
-- **Datenschutz-Garantie**: Absolute lokale Dateipfade, Passwörter und Anmeldedaten werden vollständig entfernt.
+- **Was fehlt**: Der Export enthält keine absoluten Dateipfade und keine Passwörter. Bitte sehen Sie die Datei an, bevor Sie sie weitergeben.
 - **Thematischer Status**: Vollständige Erhaltung der Kategorien, Schlagwörter, Lesestatus und Dateigrößen.
 - **Mobile Begleiter**: Optimiert für die direkte Anzeige in mobilen Offline-PWA-Begleitern ohne Cloud-Abhängigkeiten.
 
@@ -459,7 +442,7 @@ DokuZen enthält eine integrierte Exportfunktion (`Strg+Umschalt+E` oder **Datei
 ## 📜 Audit-Trail & Marketing-Log
 
 DokuZen dokumentiert alle operativen und qualitativen Meilensteine:
-- **Pfad B Marketing-Log**: Detaillierte Persona-Profile, SEO-Suchbegriffe und Vergleichsmatrizen in [`MARKETING-LOG.txt`](MARKETING-LOG.txt).
+- **Pfad B Marketing-Log**: Frühere Notizen zu Zielgruppen und Auffindbarkeit in [`MARKETING-LOG.txt`](MARKETING-LOG.txt).
 - **Drittanbieter-Lizenzen**: Vollständige SPDX-Lizenzklassifizierung und Copyleft-Grenzen in [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) und [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 - **Versionshistorie**: Chronologisches Änderungsprotokoll in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -470,7 +453,7 @@ DokuZen dokumentiert alle operativen und qualitativen Meilensteine:
 
 > [!IMPORTANT]
 > **Haftungsbeschränkung bei unentgeltlicher Bereitstellung gem. § 521 BGB:**
-> Da diese Software unentgeltlich und Open-Source zur Verfügung gestellt wird, haften die Urheber und Mitwirkenden gemäß § 521 BGB nur für Vorsatz und grobe Fahrlässigkeit. Die Software wird in der vorliegenden Form („as is“) ohne Gewährleistung für Funktionalität, Vollständigkeit oder Eignung für einen bestimmten Zweck bereitgestellt.
+> Da diese Software unentgeltlich und Open-Source zur Verfügung gestellt wird, haften die Urheber und Mitwirkenden gemäß § 521 BGB nur für Vorsatz und grobe Fahrlässigkeit. Die Software wird in der vorliegenden Form („as is“) ohne Gewährleistung für Funktionalität, Vollständigkeit oder Eignung für einen bestimmten Zweck bereitgestellt. Bitte prüfen Sie alle Ergebnisse (Schwärzung, Texterkennung, Konvertierung, zusammengeführte Dateien), bevor Sie sie verwenden oder weitergeben, und bewahren Sie Ihre Originale auf. DokuZen ersetzt keine Rechts- oder Datenschutzberatung und bescheinigt keine Einhaltung von Gesetzen oder Normen.
 
 ---
 

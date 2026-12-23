@@ -58,7 +58,7 @@ python (Join-Path $softwareRoot "_STORE\store_packager.py") `
   $projectRoot `
   --output-dir $outputRoot `
   --app-name "DokuZen" `
-  --version "1.0.1.0" `
+  --version "1.0.2.0" `
   --publisher "CN=52596601-BAB4-4F3F-B182-E8F3F273B202" `
   --identity-name "Geiger.DokuZen" `
   --capabilities "runFullTrust"

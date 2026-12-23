@@ -76,7 +76,7 @@ class TestWindowsStoreReadiness(unittest.TestCase):
         self.assertIsNotNone(identity, "Identity element missing in AppxManifest.xml")
         self.assertEqual(identity.attrib.get("Name"), "Geiger.DokuZen")
         self.assertEqual(identity.attrib.get("Publisher"), "CN=52596601-BAB4-4F3F-B182-E8F3F273B202")
-        self.assertEqual(identity.attrib.get("Version"), "1.0.1.0")
+        self.assertEqual(identity.attrib.get("Version"), "1.0.2.0")
 
         caps = root.find("appx:Capabilities", ns)
         if caps is None:
@@ -117,8 +117,8 @@ class TestWindowsStoreReadiness(unittest.TestCase):
             if identity is not None:
                 self.assertNotEqual(
                     identity.attrib.get("Version"),
-                    "1.0.1.0",
-                    "Legacy manifest should not collide with active 1.0.1.0 package identity",
+                    "1.0.2.0",
+                    "Legacy manifest should not collide with active 1.0.2.0 package identity",
                 )
 
     def test_release_staging_materials_completeness(self):

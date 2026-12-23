@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "DokuZen"
-version = "1.0.1"
+version = "1.0.2"
 description = "Dokumenten- und Dateiverwaltungssuite (22 Text-, PDF- und Datei-Tools in PySide6)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "AGPL-3.0-or-later"}
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md", "THIRD_PARTY_LICENSES.txt"]
 authors = [
-    {name = "open-bricks / doc-bricks", email = "support@lukasgeiger.com"}
+    {name = "open-bricks / doc-bricks"}
 ]
 keywords = [
     "document-management",

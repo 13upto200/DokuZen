@@ -5,12 +5,12 @@
 **English** · [Deutsch](README_de.md) · [Español](README_es.md)
 
 [![CI](https://github.com/doc-bricks/DokuZen/actions/workflows/source-platform-smoke.yml/badge.svg)](https://github.com/doc-bricks/DokuZen/actions/workflows/source-platform-smoke.yml)
-[![Pytest Status](https://img.shields.io/badge/pytest-527%20passed%20%7C%20100%25-brightgreen.svg)](https://docs.pytest.org/)
+[![Pytest Status](https://img.shields.io/badge/pytest-527%20passed-brightgreen.svg)](https://docs.pytest.org/)
 [![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/doc-bricks/DokuZen)
-[![Privacy](https://img.shields.io/badge/privacy-100%25%20Local--First%20%7C%20Zero--Egress-success.svg)](SECURITY.md)
+[![Privacy](https://img.shields.io/badge/privacy-Local--First-success.svg)](SECURITY.md)
 [![Security](https://img.shields.io/badge/security-Bilingual%20Policy%20%7C%20Non--Elevation-informational.svg)](SECURITY.md)
-[![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)](pyproject.toml)
+[![Version](https://img.shields.io/badge/version-1.0.2-blue.svg)](pyproject.toml)
 [![License AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![Attribution NOTICE](https://img.shields.io/badge/attribution-NOTICE-blue.svg)](NOTICE)
 [![Ecosystem doc-bricks](https://img.shields.io/badge/ecosystem-doc--bricks-orange.svg)](https://github.com/doc-bricks)
@@ -33,8 +33,8 @@
 - 🏛️ [System Architecture](#architecture)
 - 🔄 [Document & PDF Processing Lifecycle](#lifecycle)
 - ✨ [Core Features & 22 Utilities](#core-features)
-- 🎯 [Target Personas & SEO Intent](#target-personas)
-- ⚖️ [Comparative Matrix vs. 5 Alternatives](#comparative-matrix)
+- 🎯 [Who It Is For](#target-personas)
+- ⚖️ [Properties at a Glance](#comparative-matrix)
 - 🚀 [Installation & Quick Start](#installation)
 - 🖥️ [GUI-CLI Direct Entry Points](#cli-entry-points)
 - 🌐 [Ecosystem & Sibling Tools](#ecosystem)
@@ -57,7 +57,7 @@
 |:---:|:---:|
 | ![Main Interface](screenshots/main.png)<br/><sub>**DokuZen Main Interface** — 3-Panel workspace with library taxonomy, document list, and high-fidelity preview.</sub> | ![Library Taxonomy](screenshots/store/01_bibliothek.png)<br/><sub>**Document Library** — Thematic categorisation, tag filtering, and unread tracking across document collections.</sub> |
 | ![PDF Preview](screenshots/store/02_pdf_vorschau.png)<br/><sub>**High-Speed PDF Preview** — Multi-page navigation, continuous zoom, and native PyMuPDF offscreen rendering.</sub> | ![Tesseract OCR Dialog](screenshots/store/03_ocr_dialog.png)<br/><sub>**OCR & Layout Extraction** — Scanned image to searchable PDF conversion with language auto-detection.</sub> |
-| ![PII Redaction Dialog](screenshots/store/04_schwaerzung.png)<br/><sub>**Permanent Redaction** — Regex- and span-based PII black-fill sanitization with irreversible stream cleanup.</sub> | ![Multi-Format Converter](screenshots/store/05_konvertierung.png)<br/><sub>**Format Converter** — Bidirectional DOCX ↔ PDF ↔ Markdown ↔ TXT with RGBA transparency preservation.</sub> |
+| ![PII Redaction Dialog](screenshots/store/04_schwaerzung.png)<br/><sub>**Redaction** — Finds sensitive text by pattern and block list and removes it from the PDF. Please check every result.</sub> | ![Multi-Format Converter](screenshots/store/05_konvertierung.png)<br/><sub>**Format Converter** — Bidirectional DOCX ↔ PDF ↔ Markdown ↔ TXT with RGBA transparency preservation.</sub> |
 | ![Batch Processing](screenshots/store/06_batch_verarbeitung.png)<br/><sub>**Batch Operations & Merger** — Multi-file merge, split, stamp, and signature overlay pipeline.</sub> | *(All screenshots rendered in native 1080p high resolution)* |
 
 ---
@@ -91,7 +91,7 @@ flowchart TD
     subgraph Storage ["Layer 4: Local Storage & Data Isolation Boundary"]
         STATE["dokuzen_state.json<br/>(Local-First User State)"]
         WSEXPORT["dokuzen-workspace-v1.json<br/>(Redacted Portable Workspace Export)"]
-        FS["Local File System Boundary<br/>(Zero-Egress / Atomic Sandboxed Paths)"]
+        FS["Local File System Boundary<br/>(Local Processing / Atomic Writes)"]
     end
 
     subgraph Distribution ["Layer 5: Packaging & Distribution Artifacts"]
@@ -152,8 +152,8 @@ sequenceDiagram
     end
 
     User->>GUI: Trigger Save / Export
-    GUI->>FS: Atomic Write to Local Disk (Zero Egress, Closed File Descriptors)
-    FS-->>User: File Saved Successfully with 100% Offline Guarantee
+    GUI->>FS: Atomic Write to Local Disk
+    FS-->>User: File Saved Locally
 ```
 
 ---
@@ -170,7 +170,7 @@ sequenceDiagram
 ### 📄 PDF Workshop
 - **Merge & Split**: Combine multiple PDF streams or split at specific page boundaries and ranges.
 - **Tesseract OCR Integration**: Generate searchable PDFs and extract textual layers with bounding-box precision.
-- **Sanitization & Redaction**: Regex- and span-based PII redaction with irreversible black-fill sanitization.
+- **Redaction**: Finds e-mail addresses, phone numbers, IBANs and dates by pattern, plus your own block list, and removes the marked text from the PDF. [Check every result yourself](#redaction-check).
 - **Signature & Stamp Overlay**: Stamp transparent PNG signatures or metadata badges onto target pages.
 - **Password Removal**: Decrypt password-protected files via `pikepdf` with session key guards.
 - **Page Transformations**: Non-destructive and destructive rotation, margin cropping, and page reordering.
@@ -195,67 +195,43 @@ sequenceDiagram
 ---
 
 <a id="target-personas"></a>
-## 🎯 Target Personas & SEO Intent
+## 🎯 Who It Is For
 
-DokuZen is engineered for professionals and power users requiring dependable local document tools:
+DokuZen is for people who want to handle documents on their own computer:
 
-### `[PERSONA-01]` Enterprise Privacy & Legal Compliance Auditors
-- **Regulatory Frameworks:** GDPR (DSGVO), HIPAA, CCPA, ISO 27001, SOC 2.
-- **Pain Point:** Cloud-based PDF web converters (Smallpdf, iLovePDF) upload unredacted contracts, patient data, and confidential IP to third-party web servers, violating international data residency and attorney-client privilege.
-- **DokuZen Solution:** 100% Zero-Egress local execution, destructive black-fill vector sanitization, unprivileged runtime (`RunAsInvoker`), and closed file descriptor hygiene.
-- **High-Intent Search Queries:**
-  - `local pdf redaction tool gdpr compliant`
-  - `offline pdf pii sanitizer`
-  - `desktop document anonymizer zero data egress`
-  - `safe legal document redaction software`
+### `[PERSONA-01]` People Handling Confidential Documents
+- **Situation:** You do not want to upload contracts, letters or records to an online PDF service.
+- **What DokuZen offers:** Processing on your own computer without administrator rights, and redaction as a tool. Checking the result and meeting legal requirements such as the GDPR remains your responsibility.
 
-### `[PERSONA-02]` Desktop Power Users, Paralegals & Office Professionals
-- **Context:** Everyday knowledge workers handling high volumes of invoices, contracts, forms, and client briefs.
-- **Pain Point:** Costly recurring Adobe Acrobat Pro subscription fees ($240+/year), slow application startup times, intrusive background updaters, and tool fragmentation.
-- **DokuZen Solution:** Comprehensive 22-in-1 desktop utility suite, instantaneous PyMuPDF offscreen preview, keyboard shortcuts (`Ctrl+I`, `Ctrl+F`, `Ctrl+P`), batch merging, and transparent signature overlays.
-- **High-Intent Search Queries:**
-  - `free alternative to adobe acrobat pro offline`
-  - `fast desktop pdf merger and splitter`
-  - `pyside6 document manager`
-  - `pdf signature overlay desktop tool`
+### `[PERSONA-02]` Office Work
+- **Situation:** You handle many invoices, forms and letters.
+- **What DokuZen offers:** 22 tools in one window, PDF preview, keyboard shortcuts (`Ctrl+I`, `Ctrl+F`, `Ctrl+P`), batch merging and signature overlays.
 
-### `[PERSONA-03]` Open-Source Researchers, Archivists & Academics
-- **Context:** Scientists, historians, and digital archivists cataloging extensive document collections and scans.
-- **Pain Point:** Incomplete OCR text layers in scanned archives, lack of thematic categorization, character encoding corruption (Mojibake), and proprietary file lock-in.
-- **DokuZen Solution:** Tesseract OCR engine with language auto-detection, thematic topic classification with unread tracking, Mojibake repair, and clean export to Markdown and plain text.
-- **High-Intent Search Queries:**
-  - `open source ocr pdf search tool`
-  - `academic document organizer local first`
-  - `tesseract ocr desktop gui python`
-  - `scan to searchable pdf offline`
+### `[PERSONA-03]` Researchers and Archivists
+- **Situation:** You collect papers and scans and want to find them again.
+- **What DokuZen offers:** Text recognition with Tesseract, topics with read status, repair of broken characters, and export to Markdown and plain text. OCR makes mistakes, so please compare important passages with the scan.
 
-### `[PERSONA-04]` Automation Engineers & Ecosystem Integrators
-- **Context:** Python engineers, system administrators, and DevOps professionals managing local document pipelines.
-- **Pain Point:** Flaky cloud REST APIs, platform-specific lock-in, unmanaged temporary file leaks, and complex dependency management.
-- **DokuZen Solution:** Dual packaging (Windows Store MSIX + Linux PyInstaller bundle), GUI-CLI shortcut entry points (`--import`, `--ocr`, `--redact`, `--merge`), clean `dokuzen-workspace-v1.json` export schema, and zero-egress CI verification.
-- **High-Intent Search Queries:**
-  - `portable linux pdf tools bundle`
-  - `python pdf automation local-first`
-  - `msix python desktop app`
-  - `reproducible offline document workflow`
+### `[PERSONA-04]` Automation and Integration
+- **Situation:** You want to process documents with scripts on your own machine.
+- **What DokuZen offers:** Command line entry points (`--import`, `--ocr`, `--redact`, `--merge`), a headless mode, and an open export format (`dokuzen-workspace-v1.json`).
 
 ---
 
 <a id="comparative-matrix"></a>
-## ⚖️ Comparative Matrix vs. 5 Alternatives
+## ⚖️ Properties at a Glance
 
-| Invariant / Feature | DokuZen 1.0.1 | Adobe Acrobat Pro | Smallpdf / iLovePDF | PDF24 Creator | Master PDF Editor | Okular / Evince |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **INV-LOCAL-01: Zero-Egress Privacy** | ✅ **100% Local** | ⚠️ Cloud Sync | ❌ Cloud Upload | ✅ Local Native | ✅ Local Native | ✅ Local Native |
-| **INV-COST-02: Open-Source / Pricing** | ✅ **Free (AGPL-3.0)** | ❌ $240+/year sub | ❌ $108+/year sub | ⚠️ Freeware (Proprietary) | ❌ $70+ Commercial | ✅ Free (GPL) |
-| **INV-PRIV-03: Destructive Redaction** | ✅ **Vector Blackout** | ✅ Yes | ❌ Server-side Risk | ⚠️ Basic | ⚠️ Partial | ❌ None |
-| **INV-TOOL-04: Tool Consolidation** | ✅ **22 Utilities** | ⚠️ Bloated Suite | ⚠️ Separate Tools | ⚠️ 15 Utilities | ⚠️ Limited PDF only | ❌ Viewer Only |
-| **INV-OCR-05: Tesseract OCR Layer** | ✅ **Native Integrated** | ⚠️ Proprietary OCR | ❌ Cloud Queue | ✅ Basic OCR | ❌ Paid License Only | ⚠️ Via Plugin |
-| **INV-PERF-06: High-Speed Rendering** | ✅ **PyMuPDF / Fitz** | ✅ Native C++ | ❌ Browser Latency | ⚠️ Ghostscript | ✅ Native C++ | ✅ Poppler |
-| **INV-PLAT-07: Cross-Platform Parity** | ✅ **Win / Linux / Mac** | ⚠️ Win / Mac only | ⚠️ Browser only | ❌ Windows only | ⚠️ Linux / Windows | ⚠️ Linux native |
-| **INV-FMT-08: Multi-Format Converter** | ✅ **Bidirectional** | ⚠️ Proprietary | ⚠️ Server-rendered | ⚠️ Basic | ❌ PDF only | ❌ Export only |
-| **INV-SECR-09: Unprivileged Sandbox** | ✅ **RunAsInvoker** | ❌ Background Daemons| ❌ Remote Multi-Tenant | ⚠️ Background Svc | ✅ Standard User | ✅ Standard User |
-| **INV-ARCH-10: Open Workspace Export**| ✅ **dokuzen-json v1** | ❌ Cloud Lock-in | ❌ Account Lock-in | ❌ None | ❌ None | ❌ None |
+| Property | DokuZen 1.0.2 |
+|---|---|
+| **INV-LOCAL-01: Processing** | On your own computer, no upload function |
+| **INV-COST-02: Price and license** | Free, open source (AGPL-3.0-or-later) |
+| **INV-PRIV-03: Redaction** | Removes marked text; [check every result](#redaction-check) |
+| **INV-TOOL-04: Tools** | 22 utilities in one application |
+| **INV-OCR-05: Text recognition** | Tesseract (installed separately) |
+| **INV-PERF-06: PDF engine** | PyMuPDF |
+| **INV-PLAT-07: Platforms** | Windows, Linux, macOS |
+| **INV-FMT-08: Formats** | DOCX, PDF, Markdown, TXT, images |
+| **INV-SECR-09: Rights** | Runs without administrator rights |
+| **INV-ARCH-10: Export** | Open format `dokuzen-workspace-v1.json` |
 
 ---
 
@@ -342,7 +318,7 @@ DokuZen is maintained under the **`doc-bricks`** ecosystem, part of the **`open-
 
 | Repository | Purpose | Status |
 |---|---|---|
-| [doc-bricks/DokuZen](https://github.com/doc-bricks/DokuZen) | All-in-One Document & PDF Management Suite | Active / 1.0.1 |
+| [doc-bricks/DokuZen](https://github.com/doc-bricks/DokuZen) | All-in-One Document & PDF Management Suite | Active / 1.0.2 |
 | [doc-bricks/CleanMarkdown](https://github.com/doc-bricks/CleanMarkdown) | Distraction-Free Markdown Editor & PDF Exporter | Active / 1.0.0 |
 | [doc-bricks/FormularErstellen](https://github.com/doc-bricks/FormularErstellen) | Interactive PDF & AcroForm Form Designer | Active / 1.5.0 |
 | [doc-bricks/UniversalDocsGrabber](https://github.com/doc-bricks/UniversalDocsGrabber) | Automated IMAP Document Ingestion & PWA Hub | Active / 1.1.4 |
@@ -361,12 +337,19 @@ DokuZen is maintained under the **`doc-bricks`** ecosystem, part of the **`open-
 <a id="privacy-security"></a>
 ## 🔒 Privacy & Security Invariants
 
-DokuZen is committed to uncompromising privacy and security:
+How DokuZen handles your documents:
 
-- **100% Local-First & Zero-Egress (`INV-LOCAL-01`)**: All document operations, conversions, and OCR recognitions occur exclusively on your local CPU/GPU. No document content or telemetry is ever sent over the network.
+<a id="redaction-check"></a>
+> [!WARNING]
+> **Check every redacted file yourself before you pass it on.** DokuZen finds e-mail addresses, phone numbers, IBANs and dates by pattern, and names or other terms only if you add them to the block list. It can miss things, for example unusual spellings, text inside images or scans without a text layer, handwriting, or attachments. Open the result, search it for the sensitive terms and keep the original. You are responsible for deciding whether a document may be shared.
+>
+> **Redacted a PDF with version 1.0.1 or earlier?** Redacted text could still be read from leftover objects inside the file, and the title and author stayed in the metadata. Please redact those files again from the original with a newer version and do not pass on the old ones.
+
+
+- **Local Processing (`INV-LOCAL-01`)**: Document operations, conversions and OCR run on your own computer. DokuZen has no upload function and no telemetry; a test checks the source code for network modules.
 - **Unprivileged User Mode (`INV-SECR-09`)**: DokuZen runs without administrative or root privileges (`RunAsInvoker`).
-- **Destructive Redaction (`INV-PRIV-03`)**: Redactions are applied directly to vector streams and image rasters, preventing reverse extraction of sanitized text.
-- **Deterministic File Cleanup**: All intermediate temporary files are cleaned up atomically upon operation completion with guaranteed file descriptor closure.
+- **Redaction (`INV-PRIV-03`)**: Text that was found and marked is removed from the page, not only covered, and the file is rewritten without leftover objects, title or author. What was not found stays in the file.
+- **Temporary Files**: Intermediate files are removed when an operation finishes.
 
 Detailed security and disclosure policies are available in [`SECURITY.md`](SECURITY.md).
 
@@ -378,7 +361,7 @@ Detailed security and disclosure policies are available in [`SECURITY.md`](SECUR
 DokuZen maintains an automated test suite covering unit operations, GUI dialog smoke tests, PDF encryption lifecycles, and metadata parity:
 
 ```bash
-# Run complete test suite (514 passed, 100% green)
+# Run the test suite
 python -m pytest
 
 # Run offscreen platform smoke tests
@@ -429,7 +412,7 @@ the readiness gate targets `store_package/DokuZen/AppxManifest.xml` directly.
 <a id="linux-bundle"></a>
 ## 🐧 Portable Linux Bundle
 
-DokuZen has a reproducible PyInstaller-onedir packaging path for Linux. A dedicated workflow builds `DokuZen-1.0.1-linux-<architecture>.tar.gz` with the application, assets, six-language catalog, configuration, Freedesktop desktop entry, AppStream metadata, license, and bilingual documentation.
+DokuZen has a reproducible PyInstaller-onedir packaging path for Linux. A dedicated workflow builds `DokuZen-1.0.2-linux-<architecture>.tar.gz` with the application, assets, six-language catalog, configuration, Freedesktop desktop entry, AppStream metadata, license, and bilingual documentation.
 
 ```bash
 # Metadata/contract check on any host
@@ -448,7 +431,7 @@ Tesseract remains an optional external dependency; DokuZen starts without it, wh
 
 DokuZen provides a built-in export mechanism (`Ctrl+Shift+E` or **File → Export Workspace...**) generating a portable, redacted workspace snapshot adhering to the `dokuzen-workspace-v1` schema:
 
-- **Redacted Privacy Guarantee**: Absolute local filesystem paths, passwords, and master credentials are completely stripped.
+- **What Is Left Out**: The export does not contain absolute file paths or passwords. Please look at the file before you share it.
 - **Categorical State**: Full preservation of document themes, tags, read/unread review status, and document byte sizes.
 - **Mobile Companion Ready**: Designed for ingestion into offline PWA companions and static archive viewers without server dependencies.
 
@@ -458,7 +441,7 @@ DokuZen provides a built-in export mechanism (`Ctrl+Shift+E` or **File → Expor
 ## 📜 Audit Trail & Discoverability Log
 
 DokuZen maintains full operational transparency across releases and ecosystem audits:
-- **Pfad B Marketing Log**: Detailed persona mapping, SEO keywords, and comparative matrices in [`MARKETING-LOG.txt`](MARKETING-LOG.txt).
+- **Pfad B Marketing Log**: Earlier notes on audience and discoverability in [`MARKETING-LOG.txt`](MARKETING-LOG.txt).
 - **Third-Party Dependency Inventory**: Complete SPDX license classification and copyleft boundary documentation in [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 - **Release History**: Chronological changelog in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -469,7 +452,7 @@ DokuZen maintains full operational transparency across releases and ecosystem au
 
 > [!IMPORTANT]
 > **Limitation of Liability for Gratuitous Software Provision (§ 521 BGB):**
-> As this software is provided free of charge as open-source software, the authors and contributors are liable only for intent and gross negligence pursuant to § 521 of the German Civil Code (Bürgerliches Gesetzbuch - BGB). The software is provided "as is", without warranty of any kind, express or implied.
+> As this software is provided free of charge as open-source software, the authors and contributors are liable only for intent and gross negligence pursuant to § 521 of the German Civil Code (Bürgerliches Gesetzbuch - BGB). The software is provided "as is", without warranty of any kind, express or implied. Please check all results (redaction, OCR, conversion, merged files) before you use or share them, and keep your originals. DokuZen does not replace legal or data protection advice and does not certify compliance with any law or standard.
 
 ---
 
