@@ -6,7 +6,7 @@ DokuZen - Dokumenten- und Dateiverwaltungssuite
 Vereint 22 Text-, PDF- und Datei-Tools in einer Anwendung.
 
 Autor: User
-Version: 1.0.1
+Version: 1.0.2
 Lizenz: AGPL-3.0-or-later
 """
 
@@ -423,7 +423,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # werden separat geparst; an Qt durchgereicht wuerde Qt sie als unbekannte Optionen behandeln.
     app = QApplication([sys.argv[0]])
     app.setApplicationName("DokuZen")
-    app.setApplicationVersion("1.0.1")
+    app.setApplicationVersion("1.0.2")
     app.setOrganizationName("DokuZen")
     
     # Icon setzen (falls vorhanden)

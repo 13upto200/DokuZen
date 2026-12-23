@@ -24,7 +24,7 @@ This document specifies DokuZen's direct Python runtime dependencies as declared
 | Package | Requirement | SPDX License | Purpose & Architecture Role | Hardened Floor |
 |---|---|---|---|---|
 | **PySide6** | `PySide6>=6.5.0` | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` | Official Qt for Python GUI bindings and widget framework. | `>=6.5.0` |
-| **PyMuPDF** | `PyMuPDF>=1.24.0` | `AGPL-3.0-only` (or commercial Artifex) | High-speed PDF vector parsing, rendering, and text-layer extraction. | `>=1.24.0` |
+| **PyMuPDF** | `PyMuPDF>=1.24.2` | `AGPL-3.0-only` (or commercial Artifex) | High-speed PDF vector parsing, rendering, and text-layer extraction. | `>=1.24.0` |
 | **pikepdf** | `pikepdf>=8.15.1` | `MPL-2.0` | PDF decryption, structural repair, and QPDF bindings. | `>=8.15.1` |
 | **pillow** | `Pillow>=12.3.0` | `HPND-sell-variant / MIT-CMU` | Image format manipulation and transparency preservation. | `>=12.3.0` |
 | **pytesseract** | `pytesseract>=0.3.13` | `Apache-2.0` | Subprocess wrapper for local Tesseract OCR engine. | `>=0.3.13` |
@@ -65,7 +65,7 @@ This document specifies DokuZen's direct Python runtime dependencies as declared
 |---|---|---|---|
 | `INV-LOCAL-01` | 100% Zero-Egress Network Isolation | AST Static Scan in `tests/test_metadata.py` | PASS |
 | `INV-COST-02`  | Free and Open Source (AGPL-3.0) | License parity in `pyproject.toml` | PASS |
-| `INV-PRIV-03`  | Irreversible PII Redaction | Vector stream blackout test in `test_redaction_*.py` | PASS |
+| `INV-PRIV-03`  | Removal of marked text | Object and metadata scan in `test_redaction_permanent.py` | PASS |
 | `INV-TOOL-04`  | 22-in-1 Consolidator | UI module enumeration in `tests/` | PASS |
 | `INV-OCR-05`   | Tesseract OCR Integration | Subprocess execution test in `test_ocr_*.py` | PASS |
 | `INV-PERF-06`  | PyMuPDF High-Speed Engine | Memory and pixmap tests in `test_pdf_reader_*.py` | PASS |

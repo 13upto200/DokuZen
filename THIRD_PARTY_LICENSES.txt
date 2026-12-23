@@ -25,7 +25,7 @@ Direct Python Dependencies
 |---|---|---|---|
 | PySide6 | `PySide6>=6.5.0` | `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only` | Qt for Python bindings. Runtime wheels such as `PySide6_Addons`, `PySide6_Essentials`, and `shiboken6` follow the same Qt for Python licensing family. |
 | PyQt6-WebEngine | `PyQt6-WebEngine>=6.4.0` | `GPL-3.0-only` | Optional extended preview path. Bundling this wheel is GPL-only and must remain compatible with the app's AGPL distribution path. |
-| PyMuPDF | `PyMuPDF>=1.24.0` | GNU Affero GPL 3.0 or Artifex commercial license | Core PDF rendering/manipulation dependency and the main release-license blocker for any proprietary distribution. Hardened floor >= 1.24.0. |
+| PyMuPDF | `PyMuPDF>=1.24.2` | GNU Affero GPL 3.0 or Artifex commercial license | Core PDF rendering/manipulation dependency and the main release-license blocker for any proprietary distribution. Hardened floor >= 1.24.0. |
 | pikepdf | `pikepdf>=8.15.1` | MPL-2.0 | PDF repair/unlock fallback, powered by qpdf. Hardened floor >= 8.15.1. |
 | reportlab | `reportlab>=4.2.0` | BSD license | PDF creation. Hardened floor >= 4.2.0. |
 | pytesseract | `pytesseract>=0.3.13` | Apache-2.0 | Python wrapper for the external Tesseract OCR binary. Hardened floor >= 0.3.13. |

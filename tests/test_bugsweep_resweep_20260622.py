@@ -70,9 +70,8 @@ def test_bug5_email_no_literal_pipe():
     assert "[A-Z|a-z]" not in src, "BUG-5 literales | noch in TLD-Klasse"
 
 
-def test_dedup_review_notiz_present():
-    src = read("core/redaction/detector.py")
-    assert "BUGSWEEP-28 KRITISCH USER-REVIEW" in src, "Redaction-Reliability-Review-Notiz fehlt"
+# BUGSWEEP-28 (Rest bei Überlappungen, nicht gefundene Treffer) ist seit 1.0.2 behoben,
+# geprüft in tests/test_redaction_leaks.py und tests/test_redaction_span_rects.py.
 
 
 if __name__ == "__main__":

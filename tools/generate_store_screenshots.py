@@ -210,7 +210,7 @@ def generate_all_screenshots():
             app.processEvents()
 
             dlg_pm4 = dlg_redact.grab()
-            canvas4 = _compose_on_backdrop(dlg_pm4, "DSGVO-konforme Schwärzung & PII-Erkennung")
+            canvas4 = _compose_on_backdrop(dlg_pm4, "Schwärzung & Erkennung sensibler Angaben")
             canvas4.save(str(OUTPUT_DIR / "04_schwaerzung.png"), "PNG")
             dlg_redact.close()
 

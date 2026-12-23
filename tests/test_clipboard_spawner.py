@@ -2,6 +2,8 @@
 """Unit-Tests für DokuZen Clipboard Spawner und Format-Exporte."""
 
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +13,18 @@ from core.clipboard.naming import slugify_filename, unique_path
 from core.clipboard.structure import analyze_structure
 from core.clipboard.manager import ClipboardManager, FORMATS
 from plugins.spawner.clipboard_monitor import ClipboardSaver, ClipboardContent, ClipboardContentType
+
+
+class TestTrayPluginImport(unittest.TestCase):
+    """Das Tray-Plugin muss sich auch ohne pystray laden lassen."""
+
+    def test_import_without_pystray(self):
+        code = (
+            "import sys; sys.modules['pystray'] = None; "
+            "import plugins.spawner.tray_plugin as t; assert t.PYSTRAY_AVAILABLE is False"
+        )
+        root = Path(__file__).resolve().parents[1]
+        subprocess.run([sys.executable, "-c", code], cwd=root, check=True)
 
 
 class TestClipboardNaming(unittest.TestCase):

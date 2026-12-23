@@ -11,7 +11,7 @@ Stand: 2026-11-05
 | Identity Name     | Geiger.DokuZen                               |
 | Publisher         | CN=52596601-BAB4-4F3F-B182-E8F3F273B202      |
 | Publisher Display | Geiger                                       |
-| Version           | 1.0.1.0                                      |
+| Version           | 1.0.2.0 (Paket noch zu bauen)                |
 | Executable        | DokuZen-Pro-1.0.0-win64.exe                  |
 
 Publisher-Identität identisch mit ExplorerPro (gleiches Microsoft Partner Center
@@ -22,7 +22,8 @@ Konto). Werte verbatim aus `store_package.json` übernehmen.
 Der aktive Store-Pfad ist eindeutig:
 
 - Aktives Manifest: `store_package/DokuZen/AppxManifest.xml`
-- Aktive Store-Identität und Paketversion: `Geiger.DokuZen`, `1.0.1.0`
+- **Gesperrt seit 2026-12-23:** Das vorhandene MSIX `1.0.1.0` enthält den Schwärzungsfehler aus Version 1.0.1 und darf nicht eingereicht werden. Vor der Einreichung `1.0.2.0` neu bauen.
+- Aktive Store-Identität und Paketversion: `Geiger.DokuZen`, `1.0.2.0`
 - Aktiver Executable-Vertrag: `DokuZen-Pro-1.0.0-win64.exe`
 - Der Executable-Name ist ein bewusst beibehaltenes historisches Release-
   Namensschema. Das 1.0.1.0-MSIX verwendet dieses bestehende Binary-Schema;

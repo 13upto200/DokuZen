@@ -5,6 +5,31 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-23
+
+### Security (2026-12-23, Schwärzung in PDFs)
+- **`core/redaction/detector.py`:** Geschwärzte Angaben werden jetzt vollständig aus der gespeicherten PDF entfernt. Bisher blieben sie in nicht mehr verknüpften Objekten der Datei auslesbar, ebenso Titel und Autor in den Metadaten. **Bereits geschwärzte Dateien bitte aus dem Original neu schwärzen.**
+- **`tests/test_redaction_permanent.py`:** Durchsucht jedes Objekt und die Metadaten der geschwärzten Datei, mit Negativkontrolle.
+
+- **Verborgene Angaben:** Formularfelder und Kommentare werden vor dem Schwärzen zu Seiteninhalt. Lesezeichen, Links, Anhänge, Skripte, Alternativtexte, Ebenennamen und Metadaten entfallen in der geschwärzten Kopie. Text außerhalb des Beschnitts und in ausgeblendeten Ebenen wird miterkannt und entfernt.
+- **Eigene Begriffe:** `--redact-terms` wirkte nicht, und Begriffe aus mehreren Wörtern („Firma XY“) wurden auch im Dialog nicht gefunden. Beides ist behoben, ebenso Telefonnummern wie `0170/1234567` und `(0761) 1234567`.
+- **Ehrliche Rückmeldung:** Lässt sich die Zieldatei nicht überschreiben oder bleibt ein Treffer ungeschwärzt, meldet die Kommandozeile einen Fehler. Ohne Treffer steht das im Ergebnis. Im Dialog verfallen alte Treffer, sobald eine andere Datei gewählt ist.
+- **`tests/test_redaction_leaks.py`:** Prüft jeden dieser Wege an echten PDF-Dateien.
+
+### Fixed (2026-12-23, Installation)
+- In `pyproject.toml` fehlten reportlab, python-docx, openpyxl, chardet, rapidfuzz und pyperclip. PyMuPDF wird ab 1.24.2 benötigt.
+- Exportierte Arbeitsmappen enthielten unter Linux und macOS den vollen Windows-Pfad eines Dokuments statt nur den Dateinamen.
+- `pip install .` scheiterte mit aktuellem setuptools an der Lizenzangabe in `pyproject.toml`; sie ist jetzt ein SPDX-Ausdruck. Installiert werden damit die Abhängigkeiten, gestartet wird weiter über `main.py`.
+
+### Fixed (2026-12-23, Tray-Plugin)
+- Das Tray-Plugin stürzte beim Laden ab, wenn `pystray` nicht installiert war (Typangaben auf `Image` und `Menu`).
+
+### Changed (2026-12-23, Aussagen in README und SECURITY.md)
+- Zu weit gehende Aussagen („unwiderruflich“, „100 %“, „DSGVO-konform“, „rechtssicher“, „dauerhaft“ in den Store-Texten) und der nicht belegte Vergleich mit anderen Produkten sind entfernt.
+- Neuer Hinweis: Jede geschwärzte Datei vor der Weitergabe selbst prüfen; Dateien aus Version 1.0.1 und älter neu schwärzen.
+- Das interne Marketing-Protokoll und die darauf verweisenden Prüfsiegel gehören nicht mehr zum Repository.
+- Nicht erreichbare E-Mail-Adressen und feste Reaktionszeiten sind aus `SECURITY.md` und `pyproject.toml` entfernt.
+
 ### Fixed (2026-11-13, CI: Action-Annotationen und Bundle-Validierung, Port von #9)
 - **Workflows (`linux-bundle.yml`, `source-platform-smoke.yml`):** Die Kommentare an den SHA-Pins nennen jetzt die tatsächlich gepinnten Releases (`actions/checkout@v7.0.1`, `actions/setup-python@v7.0.0`, `actions/upload-artifact@v7.0.2`) statt der alten `v4`/`v5`-Angaben. Die SHAs selbst sind unverändert.
 - **`linux-bundle.yml`:** Der Workflow steht in seinem eigenen Pull-Request-Pfadfilter und der Build-Job läuft auch bei Pull Requests. Änderungen am Workflow werden damit vor dem Merge geprüft.

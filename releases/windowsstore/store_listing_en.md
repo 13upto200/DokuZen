@@ -7,7 +7,7 @@ DokuZen is a local document workstation for the Windows desktop. All processing 
 Core features:
 - PDF editing: Add, remove, reorder, merge and split pages.
 - OCR: Text recognition in scanned PDFs and images (Tesseract engine, offline operation).
-- Redaction: Permanently obscure confidential text areas.
+- Redaction: Find sensitive text and remove it from the PDF. Please check every result yourself.
 - Conversion: PDF ↔ Word/DOCX, images to searchable PDFs.
 - File library: Manage and preview your document collection with full-text search.
 - Batch processing: Process multiple documents simultaneously.

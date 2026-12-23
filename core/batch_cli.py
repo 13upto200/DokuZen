@@ -276,8 +276,8 @@ def batch_redact(
             RedactionApplier,
             extract_page_text_and_char_rects,
             SensitiveType,
+            open_for_redaction,
         )
-        import fitz
     except ImportError as e:
         return BatchResult(
             success=False,
@@ -307,12 +307,12 @@ def batch_redact(
     if terms:
         for term in terms:
             if term.strip():
-                detector.add_to_blacklist(term.strip())
+                detector.add_to_blacklist([term.strip()])
 
     doc = None
     all_matches = []
     try:
-        doc = fitz.open(src)
+        doc = open_for_redaction(src)
         for i, page in enumerate(doc):
             text, char_rects = extract_page_text_and_char_rects(page)
             matches = detector.detect(text, page=i + 1, char_rects=char_rects)
@@ -322,8 +322,8 @@ def batch_redact(
                 matches = [
                     m
                     for m in matches
-                    if m.type.value.lower() in types_lower
-                    or (m.type == SensitiveType.CUSTOM and "custom" in types_lower)
+                    # Eigene Begriffe gelten immer, wie im Dialog.
+                    if m.type == SensitiveType.CUSTOM or m.type.value.lower() in types_lower
                 ]
             all_matches.extend(matches)
     except Exception as e:
@@ -339,22 +339,7 @@ def batch_redact(
             doc.close()
 
     applier = RedactionApplier()
-    if all_matches:
-        Path(dst).parent.mkdir(parents=True, exist_ok=True)
-        ok = applier.redact_pdf(src, dst, all_matches)
-        stats = applier.last_redaction_stats
-        if ok:
-            return BatchResult(
-                success=True,
-                action="redact",
-                input_files=[src],
-                output_file=dst,
-                details={
-                    "total_matches": len(all_matches),
-                    "redacted_count": stats.get("redacted", 0),
-                    "missed_count": stats.get("missed", 0),
-                },
-            )
+    if not applier.redact_pdf(src, dst, all_matches):
         return BatchResult(
             success=False,
             action="redact",
@@ -363,27 +348,23 @@ def batch_redact(
             error="Anwendung der Schwärzungen auf PDF fehlgeschlagen.",
         )
 
-    # Keine Treffer -> unverändert kopieren
-    Path(dst).parent.mkdir(parents=True, exist_ok=True)
-    try:
-        import shutil
-
-        shutil.copyfile(src, dst)
-        return BatchResult(
-            success=True,
-            action="redact",
-            input_files=[src],
-            output_file=dst,
-            details={"total_matches": 0, "redacted_count": 0, "missed_count": 0},
-        )
-    except Exception as e:
-        return BatchResult(
-            success=False,
-            action="redact",
-            input_files=[src],
-            output_file=dst,
-            error=f"Kopieren der ungeschwärzten Datei fehlgeschlagen: {e}",
-        )
+    stats = applier.last_redaction_stats
+    missed = stats["missed"]
+    return BatchResult(
+        success=not missed,
+        action="redact",
+        input_files=[src],
+        output_file=dst,
+        details={
+            "total_matches": len(all_matches),
+            "redacted_count": stats["redacted"],
+            "missed_count": missed,
+            "hinweis": "Bitte die Datei vor der Weitergabe selbst prüfen."
+            if all_matches
+            else "Keine Treffer gefunden, im Text wurde nichts geschwärzt. Bitte die Datei selbst prüfen.",
+        },
+        error=f"{missed} Treffer konnten nicht geschwärzt werden und stehen noch in {dst}." if missed else None,
+    )
 
 
 def batch_info(input_file: str | Path) -> BatchResult:

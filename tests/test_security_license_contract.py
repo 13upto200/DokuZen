@@ -3,7 +3,7 @@
 Validates:
 1. Dependency floor hardening against known CVEs/GHSAs (Pillow>=12.3.0, PyMuPDF, pikepdf, pytesseract, openpyxl>=3.1.3, pytest>=9.1.1).
 2. License inventory completeness, SPDX identifiers, and boundary documentation in THIRD_PARTY_LICENSES.txt.
-3. Bilingual SECURITY.md policy structure, response SLA (48h), triage SLA (5 days), and Zero-Egress / local-first invariants.
+3. Bilingual SECURITY.md policy structure, reachable reporting channel, and Zero-Egress / local-first invariants.
 4. Plaintext secret, private token, webhook, and hardcoded private user path hygiene.
 5. Gitignore protection against conflict markers, lock files, environment files, certificates, secrets, and test artifacts.
 6. Core license file validity (AGPL-3.0), pyproject.toml license metadata parity, and author support contact.
@@ -109,21 +109,17 @@ class TestSecurityLicenseContract(unittest.TestCase):
         self.assertIn("pytest>=9.1.1", content)
 
     def test_security_policy_structure_and_reporting_sla(self):
-        """Verify bilingual SECURITY.md policy structure, response SLA, and reporting channels."""
+        """Verify bilingual SECURITY.md policy structure and reporting channels."""
         sec_path = ROOT / "SECURITY.md"
         self.assertTrue(sec_path.exists(), "SECURITY.md must exist")
         content = sec_path.read_text(encoding="utf-8")
 
         self.assertIn("## Deutsch", content)
         self.assertIn("## English", content)
-        self.assertIn("48", content, "Must specify 48-hour response SLA")
-        self.assertIn("5 Werktagen", content, "Must specify 5 business days triage SLA in German")
-        self.assertIn("5 business days", content, "Must specify 5 business days triage SLA in English")
-        self.assertIn("security@open-bricks.org", content)
-        self.assertIn("security@doc-bricks.org", content)
-        self.assertIn("security@ellmos.ai", content)
-        self.assertIn("support@lukasgeiger.com", content)
-        self.assertIn("https://github.com/doc-bricks/DokuZen/security/advisories/new", content)
+        self.assertIn("https://github.com/doc-bricks/DokuZen/issues/new", content)
+        # Nur erreichbare Wege nennen: diese Domains existieren nicht oder nehmen keine E-Mails an.
+        for dead in ("open-bricks.org", "doc-bricks.org", "ellmos.ai", "lukasgeiger.com"):
+            self.assertNotIn(dead, content)
         self.assertIn("Zero-Egress", content)
         self.assertIn("Non-Elevation", content)
 
@@ -199,11 +195,10 @@ class TestSecurityLicenseContract(unittest.TestCase):
         pyproject_path = ROOT / "pyproject.toml"
         with open(pyproject_path, "rb") as f:
             data = tomllib.load(f)
-        self.assertEqual(data.get("project", {}).get("license", {}).get("text"), "AGPL-3.0-or-later")
+        self.assertEqual(data.get("project", {}).get("license"), "AGPL-3.0-or-later")
 
         authors = data.get("project", {}).get("authors", [])
-        self.assertTrue(any(a.get("email") == "support@lukasgeiger.com" for a in authors),
-                        "pyproject.toml authors must include support@lukasgeiger.com")
+        self.assertTrue(any(a.get("name") for a in authors), "pyproject.toml must name an author")
 
     def test_local_first_and_offline_invariants(self):
         """Verify that core, gui, and plugin source files strictly maintain zero-egress network isolation."""

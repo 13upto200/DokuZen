@@ -11,7 +11,7 @@
 - **Umbrella Ecosystem:** [open-bricks](https://github.com/open-bricks)
 - **License:** AGPL-3.0-or-later (GNU Affero General Public License v3.0 or later)
 - **Runtime Environment:** Python 3.10+, PySide6 >= 6.5, PyMuPDF (fitz), Pillow, pikepdf, pytesseract
-- **Test Suite Status:** Pytest test suite 100% green (527 unit, integration, accessibility, batch CLI & security contract tests passed)
+- **Tests:** pytest suite in `tests/`; a subset, including the redaction tests, runs on Windows, Linux and macOS in GitHub Actions
 - **Last-checked:** 2026-10-30 (Prior audits: 2026-10-18, 2026-10-11, 2026-10-08, 2026-10-03, 2026-10-01, 2026-09-24, 2026-09-19, 2026-09-07)
 
 ---
@@ -44,7 +44,7 @@ DokuZen ist eingebettet in die `doc-bricks` Suite unter dem Dach von `open-brick
 
 | Repository | Rolle | Status |
 |---|---|---|
-| [doc-bricks/DokuZen](https://github.com/doc-bricks/DokuZen) | All-in-One Dokumenten- & PDF-Verwaltungssuite | Aktiv / 1.0.1 |
+| [doc-bricks/DokuZen](https://github.com/doc-bricks/DokuZen) | All-in-One Dokumenten- & PDF-Verwaltungssuite | Aktiv / 1.0.2 |
 | [doc-bricks/CleanMarkdown](https://github.com/doc-bricks/CleanMarkdown) | Ablenkungsfreier Markdown-Editor & PDF-Exporter | Aktiv / 1.0.0 |
 | [doc-bricks/FormularErstellen](https://github.com/doc-bricks/FormularErstellen) | Interaktiver PDF- & AcroForm-Formulardesigner | Aktiv / 1.5.0 |
 | [doc-bricks/UniversalDocsGrabber](https://github.com/doc-bricks/UniversalDocsGrabber) | Automatisierter IMAP-Dokumentenabruf & PWA-Hub | Aktiv / 1.1.4 |
@@ -113,7 +113,6 @@ python -m ruff check .
 - [`NOTICE`](NOTICE) — Kanonische Open-Source-Urheberrechts- und Attributionsdatei
 - [`SECURITY.md`](SECURITY.md) — Zweisprachige Sicherheitsrichtlinie & Zero-Egress Invarianten
 - [`CHANGELOG.md`](CHANGELOG.md) — Version History & Release Entries
-- [`MARKETING-LOG.txt`](MARKETING-LOG.txt) — Pfad B Marketing & Discoverability Audit Register
 - [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) — Direct Runtime Dependencies & License Boundaries
 - [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) — Formatted SPDX Inventory & Copyleft Boundaries
 - [`WINDOWS_STORE_PREP.md`](WINDOWS_STORE_PREP.md) — Windows Store Packaging & Asset Inventory

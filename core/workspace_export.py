@@ -13,7 +13,7 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, List, Optional, Union
 
 from core import __version__ as APP_VERSION
@@ -144,7 +144,7 @@ def sanitize_document(doc: Any) -> Dict[str, Any]:
         notes = str(getattr(doc, "notes", "") or "").strip()
         custom_name = getattr(doc, "name", "")
 
-    p = Path(raw_path) if raw_path else None
+    p = PureWindowsPath(raw_path) if raw_path else None  # versteht / und \\
     filename = custom_name if (custom_name and not _looks_like_absolute_path(custom_name)) else (p.name if p else "unnamed")
     ext = p.suffix.lower() if p else ""
     if not ext and "." in filename:

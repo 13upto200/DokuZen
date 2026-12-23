@@ -7,7 +7,7 @@ DokuZen ist eine lokale Dokumenten-Werkstatt für den Windows-Desktop. Alle Vera
 Kernfunktionen:
 - PDF-Bearbeitung: Seiten hinzufügen, entfernen, neu anordnen, zusammenführen und aufteilen.
 - OCR: Texterkennung in gescannten PDFs und Bildern (Tesseract-Engine, Offline-Betrieb).
-- Schwärzung: Vertrauliche Textbereiche dauerhaft unkenntlich machen.
+- Schwärzung: Sensible Angaben suchen und aus der PDF entfernen. Bitte jedes Ergebnis selbst prüfen.
 - Konvertierung: PDF ↔ Word/DOCX, Bilder in durchsuchbare PDFs umwandeln.
 - Datei-Bibliothek: Verwaltung und Vorschau Ihrer Dokumentensammlung mit Volltextsuche.
 - Batch-Betrieb: Mehrere Dokumente gleichzeitig verarbeiten.
