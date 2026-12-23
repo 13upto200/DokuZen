@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import List, Optional, Dict, Any, Tuple
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field as dc_field
 from enum import Enum
 import json
 
@@ -60,7 +60,7 @@ class FormField:
     label: str = ""
     default_value: str = ""
     required: bool = False
-    options: List[str] = field(default_factory=list)  # Für Dropdown/Radio
+    options: List[str] = dc_field(default_factory=list)  # Für Dropdown/Radio
     font_size: int = 10
     max_length: int = 0
     read_only: bool = False
@@ -158,7 +158,7 @@ class FormTemplate:
     """Formular-Vorlage."""
     name: str
     page_size: Tuple[float, float] = (210, 297)  # A4 in mm
-    fields: List[FormField] = field(default_factory=list)
+    fields: List[FormField] = dc_field(default_factory=list)
     background_pdf: Optional[str] = None
     title: str = ""
     author: str = ""

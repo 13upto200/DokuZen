@@ -6,6 +6,8 @@ DokuZen Pro - Tray Plugin
 System-Tray-Integration für schnellen Zugriff.
 """
 
+from __future__ import annotations
+
 import sys
 import threading
 from pathlib import Path

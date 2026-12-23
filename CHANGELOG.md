@@ -14,6 +14,9 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ### Fixed (2026-12-23, Installation)
 - `pip install .` scheiterte mit aktuellem setuptools an der Lizenzangabe in `pyproject.toml`; sie ist jetzt ein SPDX-Ausdruck. Installiert werden damit die Abhängigkeiten, gestartet wird weiter über `main.py`.
 
+### Fixed (2026-12-23, Tray-Plugin)
+- Das Tray-Plugin stürzte beim Laden ab, wenn `pystray` nicht installiert war (Typangaben auf `Image` und `Menu`).
+
 ### Changed (2026-12-23, Aussagen in README und SECURITY.md)
 - Zu weit gehende Aussagen („unwiderruflich“, „100 %“, „DSGVO-konform“, „rechtssicher“) und der nicht belegte Vergleich mit anderen Produkten sind entfernt.
 - Neuer Hinweis: Jede geschwärzte Datei vor der Weitergabe selbst prüfen; Dateien aus Version 1.0.1 und älter neu schwärzen.
