@@ -388,6 +388,12 @@ class RedactionApplier(LoggerMixin):
                 # Redactions anwenden
                 page.apply_redactions()
 
+            # Ohne Bereinigung blieben die alten Seiteninhalte als nicht mehr verknüpfte
+            # Objekte in der Datei lesbar, ebenso Titel und Autor in den Metadaten.
+            doc.set_metadata({})
+            doc.del_xml_metadata()
+            bereinigt = {"garbage": 4, "deflate": True, "clean": True}
+
             # Speichern (mit In-Place-Unterstützung)
             src = Path(input_path).resolve()
             dst = Path(output_path).resolve()
@@ -395,9 +401,9 @@ class RedactionApplier(LoggerMixin):
             if src == dst:
                 with tempfile.NamedTemporaryFile(dir=dst.parent, prefix="dokuzen_redact_", suffix=".tmp", delete=False) as tmp:
                     temp_file = Path(tmp.name)
-                doc.save(str(temp_file))
+                doc.save(str(temp_file), **bereinigt)
             else:
-                doc.save(output_path)
+                doc.save(output_path, **bereinigt)
 
             if self.last_redaction_stats["missed"]:
                 self.logger.warning(

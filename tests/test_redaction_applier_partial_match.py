@@ -71,7 +71,7 @@ class TestRedactionApplierPartialMatch(unittest.TestCase):
         self.assertEqual(applier.last_redaction_stats["redacted"], 1)
         self.assertEqual(applier.last_redaction_stats["missed"], 1)
         mock_logger.warning.assert_called_once()
-        doc.save.assert_called_once_with("output.pdf")
+        doc.save.assert_called_once_with("output.pdf", garbage=4, deflate=True, clean=True)
 
     def test_all_matches_found_reports_zero_missed(self):
         """Wenn alle Treffer lokalisiert werden, bleibt 'missed' bei 0 und es

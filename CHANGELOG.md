@@ -5,6 +5,10 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+### Security (2026-12-23, Schwärzung in PDFs)
+- **`core/redaction/detector.py`:** Geschwärzte Angaben werden jetzt vollständig aus der gespeicherten PDF entfernt. Bisher blieben sie in nicht mehr verknüpften Objekten der Datei auslesbar, ebenso Titel und Autor in den Metadaten. **Bereits geschwärzte Dateien bitte aus dem Original neu schwärzen.**
+- **`tests/test_redaction_permanent.py`:** Durchsucht jedes Objekt und die Metadaten der geschwärzten Datei, mit Negativkontrolle.
+
 ### Fixed (2026-11-13, CI: Action-Annotationen und Bundle-Validierung, Port von #9)
 - **Workflows (`linux-bundle.yml`, `source-platform-smoke.yml`):** Die Kommentare an den SHA-Pins nennen jetzt die tatsächlich gepinnten Releases (`actions/checkout@v7.0.1`, `actions/setup-python@v7.0.0`, `actions/upload-artifact@v7.0.2`) statt der alten `v4`/`v5`-Angaben. Die SHAs selbst sind unverändert.
 - **`linux-bundle.yml`:** Der Workflow steht in seinem eigenen Pull-Request-Pfadfilter und der Build-Job läuft auch bei Pull Requests. Änderungen am Workflow werden damit vor dem Merge geprüft.
