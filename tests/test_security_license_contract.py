@@ -195,7 +195,7 @@ class TestSecurityLicenseContract(unittest.TestCase):
         pyproject_path = ROOT / "pyproject.toml"
         with open(pyproject_path, "rb") as f:
             data = tomllib.load(f)
-        self.assertEqual(data.get("project", {}).get("license", {}).get("text"), "AGPL-3.0-or-later")
+        self.assertEqual(data.get("project", {}).get("license"), "AGPL-3.0-or-later")
 
         authors = data.get("project", {}).get("authors", [])
         self.assertTrue(any(a.get("name") for a in authors), "pyproject.toml must name an author")

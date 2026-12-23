@@ -11,6 +11,9 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **`core/redaction/detector.py`:** Geschwärzte Angaben werden jetzt vollständig aus der gespeicherten PDF entfernt. Bisher blieben sie in nicht mehr verknüpften Objekten der Datei auslesbar, ebenso Titel und Autor in den Metadaten. **Bereits geschwärzte Dateien bitte aus dem Original neu schwärzen.**
 - **`tests/test_redaction_permanent.py`:** Durchsucht jedes Objekt und die Metadaten der geschwärzten Datei, mit Negativkontrolle.
 
+### Fixed (2026-12-23, Installation)
+- `pip install .` scheiterte mit aktuellem setuptools an der Lizenzangabe in `pyproject.toml`; sie ist jetzt ein SPDX-Ausdruck.
+
 ### Changed (2026-12-23, Aussagen in README und SECURITY.md)
 - Zu weit gehende Aussagen („unwiderruflich“, „100 %“, „DSGVO-konform“, „rechtssicher“) und der nicht belegte Vergleich mit anderen Produkten sind entfernt.
 - Neuer Hinweis: Jede geschwärzte Datei vor der Weitergabe selbst prüfen; Dateien aus Version 1.0.1 und älter neu schwärzen.

@@ -35,7 +35,7 @@ def test_pyproject_metadata_and_pep621_classifiers():
         store_version = json.load(sf)["version"]
     assert store_version.startswith(version + "."), (
         "pyproject %s passt nicht zu store_package.json %s" % (version, store_version))
-    assert "AGPL-3.0" in project.get("license", {}).get("text", "")
+    assert project.get("license") == "AGPL-3.0-or-later"
     assert "PySide6>=6.5.0" in project.get("dependencies", [])
 
     urls = project.get("urls", {})
