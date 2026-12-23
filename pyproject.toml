@@ -71,6 +71,10 @@ build = [
     "packaging>=24.0"
 ]
 
+[tool.setuptools]
+# Anwendung, keine Bibliothek: pip installiert nur die Abhängigkeiten, gestartet wird main.py.
+py-modules = []
+
 [project.urls]
 Homepage = "https://github.com/doc-bricks/DokuZen"
 Repository = "https://github.com/doc-bricks/DokuZen.git"

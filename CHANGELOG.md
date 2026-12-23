@@ -12,7 +12,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **`tests/test_redaction_permanent.py`:** Durchsucht jedes Objekt und die Metadaten der geschwärzten Datei, mit Negativkontrolle.
 
 ### Fixed (2026-12-23, Installation)
-- `pip install .` scheiterte mit aktuellem setuptools an der Lizenzangabe in `pyproject.toml`; sie ist jetzt ein SPDX-Ausdruck.
+- `pip install .` scheiterte mit aktuellem setuptools an der Lizenzangabe in `pyproject.toml`; sie ist jetzt ein SPDX-Ausdruck. Installiert werden damit die Abhängigkeiten, gestartet wird weiter über `main.py`.
 
 ### Changed (2026-12-23, Aussagen in README und SECURITY.md)
 - Zu weit gehende Aussagen („unwiderruflich“, „100 %“, „DSGVO-konform“, „rechtssicher“) und der nicht belegte Vergleich mit anderen Produkten sind entfernt.
