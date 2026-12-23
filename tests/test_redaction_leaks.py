@@ -152,7 +152,9 @@ def test_layer_list_texts_are_cleared_and_state_is_kept(tmp_path, eigenes_objekt
                          f"[({NAME} \\(privat\\)) [{aus} 0 R] <{NAME.encode().hex()}> [{an} 0 R]]")
         info = doc.get_new_xref()
         doc.update_object(info, f"<</Creator({NAME})/Leer<<>>/Subtype/Artwork>>")
-        doc.xref_set_key(aus, "Usage", f"<</CreatorInfo {info} 0 R>>")
+        person = doc.get_new_xref()
+        doc.update_object(person, f"<</Type/Ind/Name({NAME})>>")
+        doc.xref_set_key(aus, "Usage", f"<</CreatorInfo {info} 0 R/User {person} 0 R>>")
         if eigenes_objekt:
             neu = doc.get_new_xref()
             doc.update_object(neu, doc.xref_get_key(katalog, "OCProperties")[1])
@@ -165,6 +167,16 @@ def test_layer_list_texts_are_cleared_and_state_is_kept(tmp_path, eigenes_objekt
     with fitz.open(str(ziel)) as doc:
         assert {o["name"]: o["on"] for o in doc.get_ocgs().values()} == {"Ebene 1": False, "Ebene 2": True}
         assert "Zusatz an" in doc[0].get_text() and "Zusatz aus" not in doc[0].get_text()
+
+
+def test_layer_name_of_merged_pages_is_cleared(tmp_path):
+    quelle, gemischt, ziel = _pdf(tmp_path / "in.pdf", _ausgeblendete_ebene), tmp_path / "gemischt.pdf", tmp_path / "out.pdf"
+    with fitz.open() as neu, fitz.open(str(quelle)) as alt:
+        neu.insert_pdf(alt)
+        assert neu.xref_get_key(neu.pdf_catalog(), "OCProperties")[0] == "null", "Der Fall ohne Ebenenverwaltung fehlt"
+        neu.save(str(gemischt))
+    assert batch_redact(gemischt, ziel, terms=[NAME]).success
+    assert _reste(ziel, NAME) == []
 
 
 def test_hidden_layer_stays_hidden_and_page_looks_the_same(tmp_path):

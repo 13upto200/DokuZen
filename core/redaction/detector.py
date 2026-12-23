@@ -423,10 +423,9 @@ def open_for_redaction(path: str):
     try:
         doc.bake()
         art, ebenen = doc.xref_get_key(doc.pdf_catalog(), "OCProperties")
+        # Übernommene Seiten können Ebenen mitbringen, die in keiner Ebenenverwaltung stehen.
+        ebenen = _clear_layer_texts(doc, ebenen)
         if art != "null":
-            ebenen = _clear_layer_texts(doc, ebenen)
-            for nummer, xref in enumerate(doc.get_ocgs(), 1):
-                doc.xref_set_key(xref, "Name", f"(Ebene {nummer})")
             doc.xref_set_key(doc.pdf_catalog(), "OCProperties", "null")
             # Neu öffnen, weil MuPDF den Ebenenzustand beim Öffnen festhält. Die Objektnummern bleiben gleich.
             daten = doc.tobytes()
@@ -461,21 +460,26 @@ _FORM = {"Type", "Subtype", "FormType", "BBox", "Matrix", "Resources", "Group", 
 
 
 def _clear_layer_texts(doc, ebenen: str) -> str:
-    """Leert Gruppenüberschriften, Namen und Zusatzangaben der Ebenenverwaltung, gibt deren Eintrag zurück."""
-    offen, gesehen = [ebenen], set()
+    """Leert Namen, Gruppenüberschriften und Zusatzangaben aller Ebenen, gibt den Eintrag der Verwaltung zurück."""
+    arten = {xref: doc.xref_get_key(xref, "Type")[1] for xref in range(1, doc.xref_length())}
+    einzelne = [xref for xref, art in arten.items() if art == "/OCG"]
+    ebenen = _EBENENTEXT.sub("()", ebenen)
+    offen, gesehen = [ebenen, *(f"{xref} 0 R" for xref in einzelne)], set()
     while offen:
         for xref in map(int, re.findall(r"(\d+) \d+ R\b", offen.pop())):
-            if xref in gesehen or not 0 < xref < doc.xref_length():
+            # Nur Angaben zu Ebenen, keine Seiten, Schriften oder Datenströme. Ind, Ttl und Org sind Arten von /User.
+            if (xref in gesehen or arten.get(xref) not in ("null", "/OCG", "/OCMD", "/Ind", "/Ttl", "/Org")
+                    or doc.xref_is_stream(xref)):
                 continue
             gesehen.add(xref)
-            # Nur die Ebenenverwaltung selbst, keine Seiten, Schriften oder Datenströme.
-            if doc.xref_is_stream(xref) or doc.xref_get_key(xref, "Type")[1] not in ("null", "/OCG", "/OCMD"):
-                continue
             objekt = doc.xref_object(xref, compressed=True)
-            offen.append(objekt)
-            if (neu := _EBENENTEXT.sub("()", objekt)) != objekt:
+            neu = _EBENENTEXT.sub("()", objekt)
+            if neu != objekt:
                 doc.update_object(xref, neu)
-    return _EBENENTEXT.sub("()", ebenen)
+            offen.append(neu)
+    for nummer, xref in enumerate(einzelne, 1):
+        doc.xref_set_key(xref, "Name", f"(Ebene {nummer})")
+    return ebenen
 
 
 def _remove_hidden_content(doc) -> None:
