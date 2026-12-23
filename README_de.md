@@ -17,8 +17,6 @@
 [![Umbrella open-bricks](https://img.shields.io/badge/umbrella-open--bricks-blueviolet.svg)](https://github.com/open-bricks)
 [![LLM Ready llms.txt](https://img.shields.io/badge/LLM--Ready-llms.txt-blue.svg)](llms.txt)
 [![Level 1 SBOM Klartext](https://img.shields.io/badge/SBOM-Level%201%20Text-blue.svg)](THIRD_PARTY_LICENSES.txt)
-[![Marketing Log](https://img.shields.io/badge/audit-Pfad%20B%20Gepr%C3%BCft-blueviolet.svg)](MARKETING-LOG.txt)
-[![Geprüft 2026-10-30](https://img.shields.io/badge/gepr%C3%BCft-2026--10--30-success.svg)](MARKETING-LOG.txt)
 
 > [!NOTE]
 > **KI / LLM Integrations-Index:** Maschinenlesbarer Repository-Kontext, Schnittstellengrenzen und Architekturverträge sind in [`llms.txt`](llms.txt) hinterlegt.
@@ -442,7 +440,6 @@ DokuZen enthält eine integrierte Exportfunktion (`Strg+Umschalt+E` oder **Datei
 ## 📜 Audit-Trail & Marketing-Log
 
 DokuZen dokumentiert alle operativen und qualitativen Meilensteine:
-- **Pfad B Marketing-Log**: Frühere Notizen zu Zielgruppen und Auffindbarkeit in [`MARKETING-LOG.txt`](MARKETING-LOG.txt).
 - **Drittanbieter-Lizenzen**: Vollständige SPDX-Lizenzklassifizierung und Copyleft-Grenzen in [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) und [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 - **Versionshistorie**: Chronologisches Änderungsprotokoll in [`CHANGELOG.md`](CHANGELOG.md).
 

@@ -17,8 +17,6 @@
 [![Umbrella open-bricks](https://img.shields.io/badge/umbrella-open--bricks-blueviolet.svg)](https://github.com/open-bricks)
 [![LLM Ready llms.txt](https://img.shields.io/badge/LLM--Ready-llms.txt-blue.svg)](llms.txt)
 [![Level 1 SBOM Plain Text](https://img.shields.io/badge/SBOM-Level%201%20Text-blue.svg)](THIRD_PARTY_LICENSES.txt)
-[![Marketing Log](https://img.shields.io/badge/audit-Pfad%20B%20Verified-blueviolet.svg)](MARKETING-LOG.txt)
-[![Verified 2026-10-30](https://img.shields.io/badge/verified-2026--10--30-success.svg)](MARKETING-LOG.txt)
 
 > [!NOTE]
 > **Índice de integración para IA / LLM:** El contexto legible por máquina, los límites de API y los contratos de arquitectura del repositorio están indexados en [`llms.txt`](llms.txt).
@@ -438,7 +436,6 @@ DokuZen incorpora una función de exportación (`Ctrl+Shift+E` o **Archivo → E
 ## 📜 Registro de Auditoría y Descubrimiento
 
 DokuZen mantiene total transparencia operativa en todas sus publicaciones y auditorías del ecosistema:
-- **Registro de Marketing de Ruta B**: Notas anteriores sobre público y visibilidad en [`MARKETING-LOG.txt`](MARKETING-LOG.txt).
 - **Inventario de Dependencias de Terceros**: Clasificación completa de licencias SPDX y delimitación de copyleft en [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) y [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 - **Historial de Versiones**: Registro cronológico de cambios en [`CHANGELOG.md`](CHANGELOG.md).
 

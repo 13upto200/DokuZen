@@ -48,7 +48,6 @@ def test_pyproject_metadata_and_pep621_classifiers():
     assert urls.get("Level 1 SBOM") == "https://github.com/doc-bricks/DokuZen/blob/main/THIRD_PARTY_LICENSES.md"
     assert urls.get("Level 1 SBOM (Text)") == "https://github.com/doc-bricks/DokuZen/blob/main/THIRD_PARTY_LICENSES.txt"
     assert urls.get("Third-Party Licenses") == "https://github.com/doc-bricks/DokuZen/blob/main/THIRD_PARTY_LICENSES.txt"
-    assert urls.get("Marketing Log") == "https://github.com/doc-bricks/DokuZen/blob/main/MARKETING-LOG.txt"
     assert urls.get("LLM Ready") == "https://github.com/doc-bricks/DokuZen/blob/main/llms.txt"
 
     classifiers = project.get("classifiers", [])
@@ -83,7 +82,6 @@ def test_required_documentation_files():
         "STORE_LISTING.md",
         "THIRD_PARTY_LICENSES.txt",
         "THIRD_PARTY_LICENSES.md",
-        "MARKETING-LOG.txt",
         "WINDOWS_STORE_PREP.md",
     ]
     for rel_path in required_files:
@@ -348,14 +346,12 @@ def test_personas_and_comparative_matrix_parity():
     """Verify presence of 4 target personas and 10 comparative invariants across docs."""
     readme_en = (ROOT / "README.md").read_text(encoding="utf-8")
     readme_de = (ROOT / "README_de.md").read_text(encoding="utf-8")
-    marketing = (ROOT / "MARKETING-LOG.txt").read_text(encoding="utf-8")
     licenses_md = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
 
     expected_personas = ["[PERSONA-01]", "[PERSONA-02]", "[PERSONA-03]", "[PERSONA-04]"]
     for persona in expected_personas:
         assert persona in readme_en, f"Missing {persona} in README.md"
         assert persona in readme_de, f"Missing {persona} in README_de.md"
-        assert persona in marketing, f"Missing {persona} in MARKETING-LOG.txt"
 
     expected_invariants = [
         "INV-LOCAL-01",
@@ -372,7 +368,6 @@ def test_personas_and_comparative_matrix_parity():
     for inv in expected_invariants:
         assert inv in readme_en, f"Missing {inv} in README.md"
         assert inv in readme_de, f"Missing {inv} in README_de.md"
-        assert inv in marketing, f"Missing {inv} in MARKETING-LOG.txt"
         assert inv in licenses_md, f"Missing {inv} in THIRD_PARTY_LICENSES.md"
 
 
@@ -622,15 +617,6 @@ def test_web_companion_documentation_parity():
     assert "DokuZen Web Companion" in content_de
     assert "README_de.md" in content_en
     assert "README.md" in content_de
-
-
-def test_marketing_log_section_9_pfad_a_20261018():
-    """Verify Section 9 Pfad A technical hygiene entry exists in MARKETING-LOG.txt."""
-    marketing_log = ROOT / "MARKETING-LOG.txt"
-    assert marketing_log.exists(), "MARKETING-LOG.txt must exist"
-    content = marketing_log.read_text(encoding="utf-8")
-    assert "9. Pfad A Repository Hygiene" in content or "9. PFAD A" in content
-    assert "2026-10-18" in content
 
 
 def test_readme_es_tier2_parity():

@@ -37,6 +37,7 @@ releases/windowsstore/*
 releases/windowsstore/screenshots/*
 !releases/windowsstore/screenshots/*.png
 _archive/
+MARKETING-LOG.txt
 _archiv/
 _FINAL_BACKUP_*/
 _codex_artifacts/

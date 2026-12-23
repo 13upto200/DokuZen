@@ -17,8 +17,6 @@
 [![Umbrella open-bricks](https://img.shields.io/badge/umbrella-open--bricks-blueviolet.svg)](https://github.com/open-bricks)
 [![LLM Ready llms.txt](https://img.shields.io/badge/LLM--Ready-llms.txt-blue.svg)](llms.txt)
 [![Level 1 SBOM Plain Text](https://img.shields.io/badge/SBOM-Level%201%20Text-blue.svg)](THIRD_PARTY_LICENSES.txt)
-[![Marketing Log](https://img.shields.io/badge/audit-Pfad%20B%20Verified-blueviolet.svg)](MARKETING-LOG.txt)
-[![Verified 2026-10-30](https://img.shields.io/badge/verified-2026--10--30-success.svg)](MARKETING-LOG.txt)
 
 > [!NOTE]
 > **AI / LLM Integration Index:** Machine-readable repository context, API boundaries, and architecture contracts are indexed in [`llms.txt`](llms.txt).
@@ -441,7 +439,6 @@ DokuZen provides a built-in export mechanism (`Ctrl+Shift+E` or **File → Expor
 ## 📜 Audit Trail & Discoverability Log
 
 DokuZen maintains full operational transparency across releases and ecosystem audits:
-- **Pfad B Marketing Log**: Earlier notes on audience and discoverability in [`MARKETING-LOG.txt`](MARKETING-LOG.txt).
 - **Third-Party Dependency Inventory**: Complete SPDX license classification and copyleft boundary documentation in [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) and [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 - **Release History**: Chronological changelog in [`CHANGELOG.md`](CHANGELOG.md).
 

@@ -113,7 +113,6 @@ python -m ruff check .
 - [`NOTICE`](NOTICE) — Kanonische Open-Source-Urheberrechts- und Attributionsdatei
 - [`SECURITY.md`](SECURITY.md) — Zweisprachige Sicherheitsrichtlinie & Zero-Egress Invarianten
 - [`CHANGELOG.md`](CHANGELOG.md) — Version History & Release Entries
-- [`MARKETING-LOG.txt`](MARKETING-LOG.txt) — Pfad B Marketing & Discoverability Audit Register
 - [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) — Direct Runtime Dependencies & License Boundaries
 - [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) — Formatted SPDX Inventory & Copyleft Boundaries
 - [`WINDOWS_STORE_PREP.md`](WINDOWS_STORE_PREP.md) — Windows Store Packaging & Asset Inventory
