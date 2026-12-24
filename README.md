@@ -20,8 +20,9 @@
 > [!IMPORTANT]
 > **Files redacted with a version before 1.0.2 need to be redacted again.**
 > In those files the redacted text can still be present inside the saved PDF, in objects
-> the viewer no longer shows. Open them with 1.0.2 or later, redact them again, and
-> replace any copies you have already shared.
+> the viewer no longer shows. Redact the original document again with 1.0.2 or later and
+> replace any copies you have already shared. Opening the old redacted file again is not
+> enough: the leftover text is not detected there.
 
 > [!NOTE]
 > **AI / LLM Integration Index:** Machine-readable repository context, API boundaries, and architecture contracts are indexed in [`llms.txt`](llms.txt).

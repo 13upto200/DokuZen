@@ -20,8 +20,9 @@
 > [!IMPORTANT]
 > **Los archivos redactados con una versión anterior a la 1.0.2 deben redactarse de nuevo.**
 > En esos archivos el texto redactado puede seguir presente dentro del PDF guardado, en objetos
-> que el visor ya no muestra. Ábrelos con la versión 1.0.2 o posterior, redáctalos otra vez y
-> sustituye las copias que ya hayas compartido.
+> que el visor ya no muestra. Vuelve a redactar el documento original con la versión 1.0.2 o
+> posterior y sustituye las copias que ya hayas compartido. No basta con abrir de nuevo el
+> archivo redactado: allí el texto restante no se detecta.
 
 > [!NOTE]
 > **Índice de integración para IA / LLM:** El contexto legible por máquina, los límites de API y los contratos de arquitectura del repositorio están indexados en [`llms.txt`](llms.txt).

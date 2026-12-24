@@ -7,9 +7,11 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [1.0.2] - 2026-12-23
 
-> **Bitte bereits geschwärzte Dateien erneut schwärzen / Please redact previously redacted files again.**
+> **Bitte aus dem Original neu schwärzen / Please redact again from the original.**
 > Dateien, die mit einer Version vor 1.0.2 geschwärzt wurden, können den geschwärzten Text weiterhin
 > in der gespeicherten PDF enthalten. Das gilt auch für Kopien, die bereits weitergegeben wurden.
+> Die alte geschwärzte Datei erneut zu öffnen genügt nicht, weil der übrig gebliebene Text
+> dort nicht mehr erkannt wird.
 
 ### Security (2026-12-23, Schwärzung in PDFs)
 - **`core/redaction/detector.py`:** Geschwärzte Angaben werden jetzt vollständig aus der gespeicherten PDF entfernt. Bisher blieben sie in nicht mehr verknüpften Objekten der Datei auslesbar, ebenso Titel und Autor in den Metadaten. **Bereits geschwärzte Dateien bitte aus dem Original neu schwärzen.**

@@ -20,8 +20,9 @@
 > [!IMPORTANT]
 > **Dateien, die mit einer Version vor 1.0.2 geschwärzt wurden, müssen erneut geschwärzt werden.**
 > In diesen Dateien kann der geschwärzte Text weiterhin in der gespeicherten PDF stehen, in
-> Objekten, die das Anzeigeprogramm nicht mehr zeigt. Öffne sie mit 1.0.2 oder neuer, schwärze
-> sie noch einmal und ersetze bereits weitergegebene Kopien.
+> Objekten, die das Anzeigeprogramm nicht mehr zeigt. Schwärze das Originaldokument mit 1.0.2
+> oder neuer noch einmal und ersetze bereits weitergegebene Kopien. Die alte geschwärzte Datei
+> erneut zu öffnen reicht nicht: Der übrig gebliebene Text wird dort nicht erkannt.
 
 > [!NOTE]
 > **KI / LLM Integrations-Index:** Maschinenlesbarer Repository-Kontext, Schnittstellengrenzen und Architekturverträge sind in [`llms.txt`](llms.txt) hinterlegt.
