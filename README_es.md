@@ -17,6 +17,13 @@
 [![LLM Ready llms.txt](https://img.shields.io/badge/LLM--Ready-llms.txt-blue.svg)](llms.txt)
 [![Level 1 SBOM Plain Text](https://img.shields.io/badge/SBOM-Level%201%20Text-blue.svg)](THIRD_PARTY_LICENSES.txt)
 
+> [!IMPORTANT]
+> **Los archivos redactados con una versión anterior a la 1.0.2 deben redactarse de nuevo.**
+> En esos archivos el texto redactado puede seguir presente dentro del PDF guardado, en objetos
+> que el visor ya no muestra. Vuelve a redactar el documento original con la versión 1.0.2 o
+> posterior y sustituye las copias que ya hayas compartido. No basta con abrir de nuevo el
+> archivo redactado: allí el texto restante no se detecta.
+
 > [!NOTE]
 > **Índice de integración para IA / LLM:** El contexto legible por máquina, los límites de API y los contratos de arquitectura del repositorio están indexados en [`llms.txt`](llms.txt).
 

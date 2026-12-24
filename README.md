@@ -17,6 +17,13 @@
 [![LLM Ready llms.txt](https://img.shields.io/badge/LLM--Ready-llms.txt-blue.svg)](llms.txt)
 [![Level 1 SBOM Plain Text](https://img.shields.io/badge/SBOM-Level%201%20Text-blue.svg)](THIRD_PARTY_LICENSES.txt)
 
+> [!IMPORTANT]
+> **Files redacted with a version before 1.0.2 need to be redacted again.**
+> In those files the redacted text can still be present inside the saved PDF, in objects
+> the viewer no longer shows. Redact the original document again with 1.0.2 or later and
+> replace any copies you have already shared. Opening the old redacted file again is not
+> enough: the leftover text is not detected there.
+
 > [!NOTE]
 > **AI / LLM Integration Index:** Machine-readable repository context, API boundaries, and architecture contracts are indexed in [`llms.txt`](llms.txt).
 
