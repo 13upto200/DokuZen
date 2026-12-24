@@ -17,6 +17,12 @@
 [![LLM Ready llms.txt](https://img.shields.io/badge/LLM--Ready-llms.txt-blue.svg)](llms.txt)
 [![Level 1 SBOM Klartext](https://img.shields.io/badge/SBOM-Level%201%20Text-blue.svg)](THIRD_PARTY_LICENSES.txt)
 
+> [!IMPORTANT]
+> **Dateien, die mit einer Version vor 1.0.2 geschwärzt wurden, müssen erneut geschwärzt werden.**
+> In diesen Dateien kann der geschwärzte Text weiterhin in der gespeicherten PDF stehen, in
+> Objekten, die das Anzeigeprogramm nicht mehr zeigt. Öffne sie mit 1.0.2 oder neuer, schwärze
+> sie noch einmal und ersetze bereits weitergegebene Kopien.
+
 > [!NOTE]
 > **KI / LLM Integrations-Index:** Maschinenlesbarer Repository-Kontext, Schnittstellengrenzen und Architekturverträge sind in [`llms.txt`](llms.txt) hinterlegt.
 
