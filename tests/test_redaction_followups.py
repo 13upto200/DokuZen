@@ -260,7 +260,7 @@ def _extend(doc, xref, entries):
 OWN = f"/Firma#20Kunde({NAME})/a#2Fb<</c({NAME})>>/d#28[1 ({NAME})]"
 
 
-@pytest.mark.parametrize("place", ["catalog", "page", "pages", "form", "image"])
+@pytest.mark.parametrize("place", ["catalog", "page", "pages", "form", "image", "font", "font details"])
 def test_own_entries_disappear_and_the_page_looks_the_same(tmp_path, place):
     def add(doc, page):
         with fitz.open() as other:
@@ -269,10 +269,15 @@ def test_own_entries_disappear_and_the_page_looks_the_same(tmp_path, place):
         pixmap = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 8, 8))
         pixmap.set_rect(pixmap.irect, (0, 128, 0))
         page.insert_image(fitz.Rect(60, 450, 100, 490), pixmap=pixmap)
+        page.insert_font("eigene", fontbuffer=fitz.Font("helv").buffer)
+        page.insert_text((60, 600), "Eigene Schrift", fontname="eigene")
         found = {"catalog": [doc.pdf_catalog()], "page": [page.xref],
                  "pages": [int(doc.xref_get_key(page.xref, "Parent")[1].split()[0])],
                  "form": [x for x in range(1, doc.xref_length()) if doc.xref_get_key(x, "Subtype")[1] == "/Form"],
-                 "image": [x for x in range(1, doc.xref_length()) if doc.xref_get_key(x, "Subtype")[1] == "/Image"]}
+                 "image": [x for x in range(1, doc.xref_length()) if doc.xref_get_key(x, "Subtype")[1] == "/Image"],
+                 "font": [x for x in range(1, doc.xref_length()) if doc.xref_get_key(x, "Type")[1] == "/Font"],
+                 "font details": [x for x in range(1, doc.xref_length())
+                                  if doc.xref_get_key(x, "Type")[1] == "/FontDescriptor"]}
         assert found[place]
         for xref in found[place]:
             _extend(doc, xref, OWN)
@@ -357,6 +362,54 @@ def test_alternative_text_in_a_fill_pattern_disappears(tmp_path):
     target = tmp_path / "out.pdf"
     assert batch_redact(_pdf(tmp_path / "in.pdf", add), target, terms=[NAME]).success
     assert NAME not in _everything(target)
+
+
+@pytest.mark.parametrize("variant", ["", "own object", "nested", "no resources", "alpha"])
+def test_text_in_a_soft_mask_disappears_and_the_masked_drawing_stays(tmp_path, variant):
+    def add(doc, page):
+        def new(entries, stream=None):
+            xref = doc.get_new_xref()
+            doc.update_object(xref, f"<<{entries}>>")
+            if stream is not None:
+                doc.update_stream(xref, stream.encode(), new=True)
+            return xref
+
+        form = "/Type/XObject/Subtype/Form/BBox[0 0 595 842]/Group<</S/Transparency/CS/DeviceGray>>"
+        font = new("/Type/Font/Subtype/Type1/BaseFont/Helvetica")
+        group = new(form + ("" if variant == "no resources" else f"/Resources<</Font<</F1 {font} 0 R>>>>"),
+                    f"1 g 0 0 595 842 re f BT /F1 20 Tf 0 g 60 542 Td ({NAME}) Tj ET")
+        if variant == "nested":
+            group = new(form + f"/Resources<</XObject<</I {group} 0 R>>>>", "q /I Do Q")
+        mask = f"/Type/Mask/S/{'Alpha' if variant == 'alpha' else 'Luminosity'}/G {group} 0 R"
+        state = new(f"/Type/ExtGState/SMask {new(mask)} 0 R" if variant == "own object"
+                    else f"/Type/ExtGState/SMask<<{mask}>>")
+        resources = int(doc.xref_get_key(page.xref, "Resources")[1].split()[0])
+        doc.xref_set_key(resources, "ExtGState", f"<</GM {state} 0 R>>")
+        content = page.get_contents()[-1]
+        doc.update_stream(content, doc.xref_stream(content) + b"\nq /GM gs 1 0 0 rg 40 520 300 60 re f Q")
+
+    source, target = _pdf(tmp_path / "in.pdf", add), tmp_path / "out.pdf"
+    with fitz.open(source) as doc:
+        assert doc[0].get_text().count(NAME) == 2
+    assert batch_redact(source, target, terms=[NAME]).success
+    assert NAME not in _everything(target)
+    with fitz.open(target) as doc:
+        assert len(doc) == 1 and "Dieser Satz bleibt." in doc[0].get_text()
+        assert doc[0].get_pixmap().pixel(320, 310) == (255, 0, 0)
+
+
+def test_transparent_image_looks_the_same(tmp_path):
+    def add(_doc, page):
+        pixmap = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 32, 32), True)
+        pixmap.set_rect(pixmap.irect, (0, 64, 0, 128))
+        page.insert_image(fitz.Rect(60, 450, 100, 490), pixmap=pixmap)
+
+    source, target = _pdf(tmp_path / "in.pdf", add), tmp_path / "out.pdf"
+    assert "/SMask" in _everything(source)
+    assert batch_redact(source, target, terms=[NAME]).success
+    clip = fitz.Rect(0, 400, 595, 842)
+    with fitz.open(source) as before, fitz.open(target) as after:
+        assert before[0].get_pixmap(clip=clip).samples == after[0].get_pixmap(clip=clip).samples
 
 
 # -- früher geschwärzte Dateien --------------------------------------------------------
