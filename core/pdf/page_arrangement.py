@@ -68,6 +68,10 @@ def duplicate(entries: List[PageEntry], rows: Iterable[int]) -> Tuple[List[PageE
     return result, list(range(position, position + len(chosen)))
 
 
+# Lesezeichen mit eigenem Ziel außerhalb der Seiten bleiben auch ohne Unterpunkte.
+_OWN_TARGET = {fitz.LINK_URI, fitz.LINK_LAUNCH, fitz.LINK_NAMED, fitz.LINK_GOTOR}
+
+
 def _remaining_bookmarks(toc: list, positions: dict) -> list:
     """
     Lesezeichen für die neue Anordnung; `positions` ordnet Originalseiten der neuen Seitenzahl zu.
@@ -92,11 +96,11 @@ def _remaining_bookmarks(toc: list, positions: dict) -> list:
                 parent = parents[parent]
 
     gone, without_page = set(), set()  # mit einer Seite entfallen / ohne Seite, aber zu behalten
-    for row, (_level, _title, page, _dest) in enumerate(toc):
+    for row, (_level, _title, page, dest) in enumerate(toc):
         parent = parents[row]
         if parent in gone or (page >= 1 and row not in targets):
             gone.add(row)
-        elif page < 1 and row not in parents:
+        elif page < 1 and (row not in parents or dest["kind"] in _OWN_TARGET):
             while row is not None:
                 without_page.add(row)
                 row = parents[row]

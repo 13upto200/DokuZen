@@ -145,6 +145,24 @@ def test_web_bookmarks_only_go_with_their_page(tmp_path, pages, titles):
             assert dest["uri"] == f"https://beispiel.test/{title[-1]}"
 
 
+@pytest.mark.parametrize("under_page", [False, True])
+def test_web_bookmark_stays_when_the_page_below_it_goes(tmp_path, under_page):
+    source, target = str(tmp_path / "netz.pdf"), str(tmp_path / "neu.pdf")
+    first = [[1, "S1", 1]] if under_page else []
+    level = 2 if under_page else 1
+    with fitz.open() as doc:
+        for _ in range(2):
+            doc.new_page()
+        doc.set_toc([*first, [level, "Netz", -1, {"kind": fitz.LINK_URI, "uri": "https://beispiel.test/"}],
+                     [level + 1, "S2", 2], [1, "Gruppe", -1], [2, "S2 noch einmal", 2]])
+        doc.save(source)
+    pa.save_arranged(source, [pa.PageEntry(0)], target)
+    with fitz.open(target) as doc:
+        found = doc.get_toc(simple=False)
+    assert [entry[:3] for entry in found] == [*first, [level, "Netz", -1]]  # die leere Gruppe entfällt
+    assert found[-1][3]["uri"] == "https://beispiel.test/"
+
+
 def _everything(path):
     with fitz.open(path) as doc:
         parts = [doc.xref_object(x) for x in range(1, doc.xref_length())]
