@@ -398,6 +398,50 @@ def test_text_in_a_soft_mask_disappears_and_the_masked_drawing_stays(tmp_path, v
         assert doc[0].get_pixmap().pixel(320, 310) == (255, 0, 0)
 
 
+@pytest.mark.parametrize("title", ["siehe /SMask <<", "siehe /SMask 9999 0 R", r"a \) \( /SMask <<", "/CharProcs <<"])
+def test_text_that_looks_like_an_entry_does_not_stop_the_redaction(tmp_path, title):
+    def add(doc, page):
+        form = doc.get_new_xref()
+        doc.update_object(form, "<</Type/XObject/Subtype/Form/BBox[0 0 9 9]"
+                                f"/Resources<</Properties<</P<</Titel({title})>>>>>>>>")
+        doc.update_stream(form, b"0 0 5 5 re f", new=True)
+        resources = int(doc.xref_get_key(page.xref, "Resources")[1].split()[0])
+        doc.xref_set_key(resources, "XObject", f"<</F {form} 0 R>>")
+
+    target = tmp_path / "out.pdf"
+    assert batch_redact(_pdf(tmp_path / "in.pdf", add), target, terms=[NAME]).success
+    assert NAME not in _everything(target)
+
+
+@pytest.mark.parametrize("width", ["12000 0 d0", "12000 0 0 -300 12000 1000 d1"])
+@pytest.mark.parametrize("drawn, stays", [(NAME, False), ("Eva", False), ("E", True), ("ffi", True)])
+def test_words_drawn_by_a_type3_glyph_disappear_and_letters_stay(tmp_path, width, drawn, stays):
+    def add(doc, page):
+        def new(entries, stream=None):
+            xref = doc.get_new_xref()
+            doc.update_object(xref, f"<<{entries}>>")
+            if stream is not None:
+                doc.update_stream(xref, stream.encode(), new=True)
+            return xref
+
+        helvetica = new("/Type/Font/Subtype/Type1/BaseFont/Helvetica")
+        glyph = new("", f"{width}\n0 700 9000 100 re f BT /H 1000 Tf ({drawn}) Tj ET")
+        font = new("/Type/Font/Subtype/Type3/FontBBox[0 -300 12000 1000]/FontMatrix[.001 0 0 .001 0 0]"
+                   "/FirstChar 65/LastChar 65/Widths[12000]/Encoding<</Type/Encoding/Differences[65/a]>>"
+                   f"/CharProcs<</a {glyph} 0 R>>/Resources<</Font<</H {helvetica} 0 R>>>>")
+        doc.xref_set_key(int(doc.xref_get_key(page.xref, "Resources")[1].split()[0]), "Font/T3", f"{font} 0 R")
+        content = page.get_contents()[-1]
+        doc.update_stream(content, doc.xref_stream(content) + b"\nBT /T3 20 Tf 60 300 Td (A) Tj ET")
+
+    source, target = _pdf(tmp_path / "in.pdf", add), tmp_path / "out.pdf"
+    assert batch_redact(source, target, terms=[NAME]).success
+    assert (f"({drawn})" in _everything(target)) == stays
+    with fitz.open(target) as doc:
+        assert len(doc) == 1
+        dark = doc[0].get_pixmap(clip=(59, 520, 320, 550), alpha=False).samples
+        assert min(dark) < 80  # der Balken des Zeichens bleibt
+
+
 def test_transparent_image_looks_the_same(tmp_path):
     def add(_doc, page):
         pixmap = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 32, 32), True)

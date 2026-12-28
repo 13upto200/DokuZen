@@ -708,6 +708,25 @@ def _decoded(name: str) -> str:
     return re.sub(r"#([0-9A-Fa-f]{2})", lambda m: chr(int(m[1], 16)), name.strip().removeprefix("/"))
 
 
+def _string_end(objekt: str, pos: int) -> int:
+    """Stelle hinter der Zeichenkette, die bei ``pos`` mit einer Klammer beginnt."""
+    offen = 0
+    while True:
+        offen += {"(": 1, ")": -1}.get(objekt[pos], 0)
+        pos += 2 if objekt[pos] == "\\" else 1
+        if not offen:
+            return pos
+
+
+def _without_strings(objekt: str) -> str:
+    """Objekt mit geleerten Zeichenketten. Deren Inhalt kann wie ein Eintrag aussehen, etwa „/SMask <<“."""
+    teile, pos = [], 0
+    while (start := objekt.find("(", pos)) >= 0:
+        teile.append(objekt[pos:start] + "()")
+        pos = _string_end(objekt, start)
+    return "".join(teile) + objekt[pos:]
+
+
 def _entries(objekt: str) -> List[Tuple[str, str]]:
     """Einträge der obersten Ebene eines Verzeichnisses als (Name, Wert im Rohtext).
 
@@ -717,12 +736,7 @@ def _entries(objekt: str) -> List[Tuple[str, str]]:
     pos, tiefe = objekt.index("<<") + 2, 0
     while pos < len(objekt):
         if objekt[pos] == "(":
-            start, offen = pos, 0
-            while True:
-                offen += {"(": 1, ")": -1}.get(objekt[pos], 0)
-                pos += 2 if objekt[pos] == "\\" else 1
-                if not offen:
-                    break
+            start, pos = pos, _string_end(objekt, pos)
             teil = objekt[start:pos]
         else:
             fund = _BAUSTEIN.match(objekt, pos)
@@ -819,45 +833,71 @@ def _remove_hidden_content(doc) -> None:
         doc.xref_set_key(doc.pdf_catalog(), "OCProperties", ebenen)
 
 
-def _mask_groups(doc) -> List[int]:
-    """Objektnummern der Zeichnungen, die als weiche Maske dienen."""
-    gruppen = []
+def _nested_dicts(doc, name: str) -> List[Tuple[int, List[Tuple[str, str]]]]:
+    """Alle Verzeichnisse unter dem Eintrag ``name``, jeweils mit der Nummer des Objekts, in dem er steht."""
+    funde = []
     for xref in range(1, doc.xref_length()):
-        objekt = doc.xref_object(xref, compressed=True)
-        # Bei Bildern ist die Maske selbst ein Bild, dort gibt es keinen Eintrag G.
-        for fund in re.finditer(r"/SMask\s*(?:<<|(\d+) \d+ R\b)", objekt):
-            maske = objekt[fund.start():] if fund[1] is None else doc.xref_object(int(fund[1]), compressed=True)
-            gruppe = dict(_entries(maske)).get("G", "") if "<<" in maske else ""
-            if ziel := re.fullmatch(r"\s*(\d+) \d+ R\s*", gruppe):
-                gruppen.append(int(ziel[1]))
-    return gruppen
+        objekt = _without_strings(doc.xref_object(xref, compressed=True))
+        for fund in re.finditer(rf"/{name}\s*(?:<<|(\d+) \d+ R\b)", objekt):
+            if fund[1] is None:
+                wert = objekt[fund.start():]
+            elif 0 < int(fund[1]) < doc.xref_length():
+                wert = _without_strings(doc.xref_object(int(fund[1]), compressed=True))
+            else:  # Verweis ins Leere
+                continue
+            # Bei Bildern ist die weiche Maske selbst ein Bild, das hier ohne passende Einträge bleibt.
+            if "<<" in wert:
+                funde.append((xref, _entries(wert)))
+    return funde
+
+
+def _reference(wert: str) -> Optional[int]:
+    ziel = re.fullmatch(r"\s*(\d+) \d+ R\s*", wert)
+    return int(ziel[1]) if ziel else None
 
 
 def _remove_unsearched_text(doc) -> None:
-    """Entfernt Text aus Füllmustern und weichen Masken.
+    """Entfernt Text aus Füllmustern, weichen Masken und den Zeichnungen von Type-3-Schriften.
 
-    Die Suche findet ihn in Mustern nicht, und eine Schwärzung der Seite erreicht beide nicht.
+    Die Suche findet ihn dort meist nicht, und eine Schwärzung der Seite erreicht ihn nicht.
     Er bliebe also stehen, obwohl die Seite geschwärzt aussieht.
     """
-    muster = [xref for xref in range(1, doc.xref_length()) if doc.xref_get_key(xref, "PatternType")[1] == "1"]
-    for xref in dict.fromkeys(muster + _mask_groups(doc)):
+    # Je Datenstrom die Mittel, mit denen er gezeichnet wird.
+    stroeme = {xref: doc.xref_get_key(xref, "Resources") for xref in range(1, doc.xref_length())
+               if doc.xref_get_key(xref, "PatternType")[1] == "1"}
+    for _, maske in _nested_dicts(doc, "SMask"):
+        if (gruppe := _reference(dict(maske).get("G", ""))) and gruppe < doc.xref_length():
+            stroeme[gruppe] = doc.xref_get_key(gruppe, "Resources")
+    zeichen = {}
+    for schrift, zeichnungen in _nested_dicts(doc, "CharProcs"):
+        for _, wert in zeichnungen:
+            if (xref := _reference(wert)) and xref < doc.xref_length():
+                zeichen[xref] = doc.xref_get_key(schrift, "Resources")
+    for xref, (art, mittel) in {**stroeme, **zeichen}.items():
         if not doc.xref_is_stream(xref):
             continue
+        inhalt = doc.xref_stream(xref) or b""
+        # Eine Zeichnung beginnt mit ihrer Breite, die an erster Stelle bleiben muss.
+        breite = re.match(rb"\s*(?:[-+.\d]+\s+){2,6}d[01]\b", inhalt) if xref in zeichen else None
+        if breite:
+            inhalt = inhalt[breite.end():]
         # Eine Hilfsseite mit demselben Inhalt, denn MuPDF bearbeitet nur Seiten.
         seite = doc.new_page()
-        inhalt = doc.get_new_xref()
-        doc.update_object(inhalt, "<<>>")
-        doc.update_stream(inhalt, doc.xref_stream(xref) or b"", new=True)
-        doc.xref_set_key(seite.xref, "Contents", f"{inhalt} 0 R")
-        art, mittel = doc.xref_get_key(xref, "Resources")
+        strom = doc.get_new_xref()
+        doc.update_object(strom, "<<>>")
+        doc.update_stream(strom, inhalt, new=True)
+        doc.xref_set_key(seite.xref, "Contents", f"{strom} 0 R")
         doc.xref_set_key(seite.xref, "Resources", mittel if art != "null" else "<<>>")
         seite = doc.reload_page(seite)
-        if extract_page_text_and_char_rects(seite)[0].strip():
+        text = "".join(extract_page_text_and_char_rects(seite)[0].split())
+        # Ein einzelner Buchstabe oder eine Ligatur ist gewöhnliche Schrift und muss lesbar bleiben.
+        if text and not (xref in zeichen and (len(text) == 1 or re.fullmatch("[fijlt]{2,3}", text))):
             grenze = 1e6
             seite.add_redact_annot((-grenze, -grenze, grenze, grenze), fill=False)
             seite.apply_redactions(images=0, graphics=0, text=0)
-            doc.update_stream(xref, seite.read_contents())
-            doc.xref_set_key(xref, "Resources", doc.xref_get_key(seite.xref, "Resources")[1])
+            doc.update_stream(xref, (breite[0] + b"\n" if breite else b"") + seite.read_contents())
+            if xref in stroeme:  # die Mittel einer Schrift gelten für alle ihre Zeichen
+                doc.xref_set_key(xref, "Resources", doc.xref_get_key(seite.xref, "Resources")[1])
         doc.delete_page(seite.number)
 
 
