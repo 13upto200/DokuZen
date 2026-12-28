@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from enum import Enum
 from datetime import datetime
 
+from core.pdf.page_geometry import displayed_to_page, page_to_displayed, unrotated
 from utils.logger import LoggerMixin
 
 try:
@@ -127,6 +128,8 @@ class PDFAnnotator(LoggerMixin):
     - Freihand-Zeichnung
     - Annotationen auslesen
     - Annotationen entfernen
+
+    Alle Koordinaten gelten für die Seite, wie sie angezeigt wird, auch wenn sie gedreht ist.
     """
     
     def __init__(self):
@@ -185,6 +188,12 @@ class PDFAnnotator(LoggerMixin):
             doc.save(output_path)
             return None
 
+    @staticmethod
+    def _text_quad(page, area):
+        """Viereck für Textmarkierungen; ein fitz.Quad behält die Laufrichtung des Textes."""
+        quad = area if isinstance(area, fitz.Quad) else fitz.Rect(area).quad
+        return displayed_to_page(page, quad)
+
     def add_highlight(self, pdf_path: str, output_path: str,
                       page_index: int, rect: Tuple[float, float, float, float],
                       color: AnnotationColor = None,
@@ -214,7 +223,7 @@ class PDFAnnotator(LoggerMixin):
         try:
             doc = fitz.open(pdf_path)
             page = doc[page_index]
-            annot = page.add_highlight_annot(fitz.Rect(rect))
+            annot = page.add_highlight_annot(self._text_quad(page, rect))
             annot.set_colors(stroke=color.to_tuple())
             if content:
                 annot.set_info(content=content)
@@ -255,7 +264,7 @@ class PDFAnnotator(LoggerMixin):
         try:
             doc = fitz.open(pdf_path)
             page = doc[page_index]
-            annot = page.add_underline_annot(fitz.Rect(rect))
+            annot = page.add_underline_annot(self._text_quad(page, rect))
             annot.set_colors(stroke=color.to_tuple())
             annot.update()
             temp_file = self._save_pdf(doc, pdf_path, output_path)
@@ -293,13 +302,51 @@ class PDFAnnotator(LoggerMixin):
         try:
             doc = fitz.open(pdf_path)
             page = doc[page_index]
-            annot = page.add_strikeout_annot(fitz.Rect(rect))
+            annot = page.add_strikeout_annot(self._text_quad(page, rect))
             annot.set_colors(stroke=color.to_tuple())
             annot.update()
             temp_file = self._save_pdf(doc, pdf_path, output_path)
             return True
         except Exception as e:
             self.logger.error(f"Strikeout-Fehler: {e}")
+            if temp_file and temp_file.exists():
+                try:
+                    temp_file.unlink()
+                except Exception:
+                    pass
+            temp_file = None
+            return False
+        finally:
+            if doc is not None:
+                doc.close()
+            if temp_file and temp_file.exists():
+                try:
+                    shutil.move(str(temp_file), str(Path(output_path).resolve()))
+                except Exception:
+                    pass
+
+    def add_squiggly(self, pdf_path: str, output_path: str,
+                      page_index: int, rect: Tuple[float, float, float, float],
+                      color: AnnotationColor = None) -> bool:
+        """Fügt eine Wellenlinie hinzu."""
+        if not PYMUPDF_AVAILABLE:
+            return False
+
+        if color is None:
+            color = AnnotationColor.red()
+
+        doc = None
+        temp_file = None
+        try:
+            doc = fitz.open(pdf_path)
+            page = doc[page_index]
+            annot = page.add_squiggly_annot(self._text_quad(page, rect))
+            annot.set_colors(stroke=color.to_tuple())
+            annot.update()
+            temp_file = self._save_pdf(doc, pdf_path, output_path)
+            return True
+        except Exception as e:
+            self.logger.error(f"Wellenlinien-Fehler: {e}")
             if temp_file and temp_file.exists():
                 try:
                     temp_file.unlink()
@@ -341,7 +388,7 @@ class PDFAnnotator(LoggerMixin):
         try:
             doc = fitz.open(pdf_path)
             page = doc[page_index]
-            annot = page.add_text_annot(fitz.Point(point), text)
+            annot = page.add_text_annot(displayed_to_page(page, fitz.Point(point)), text)
             if author:
                 annot.set_info(title=author)
             annot.update()
@@ -398,11 +445,12 @@ class PDFAnnotator(LoggerMixin):
             text_color = color.to_tuple() if color else (0, 0, 0)
             fill_color = bg_color.to_tuple() if bg_color else (1, 1, 0.8)
             annot = page.add_freetext_annot(
-                fitz.Rect(rect),
+                displayed_to_page(page, fitz.Rect(rect)),
                 text,
                 fontsize=fontsize,
                 text_color=text_color,
                 fill_color=fill_color,
+                rotate=page.rotation,
             )
             annot.update()
             temp_file = self._save_pdf(doc, pdf_path, output_path)
@@ -425,6 +473,21 @@ class PDFAnnotator(LoggerMixin):
                     shutil.move(str(temp_file), str(Path(output_path).resolve()))
                 except Exception:
                     pass
+
+    @staticmethod
+    def _place_stamp(doc, page, rect, stamp_val) -> None:
+        """Setzt den Stempel so, dass er auch auf einer gedrehten Seite aufrecht steht."""
+        rotation = page.rotation
+        if not rotation:
+            page.add_stamp_annot(rect, stamp=stamp_val).update()
+            return
+        derotation = page.derotation_matrix
+        with unrotated(page):
+            annot = page.add_stamp_annot(rect, stamp=stamp_val)
+            # Darstellung drehen und den Rahmen an die gedrehte Stelle setzen
+            position = annot.rect * derotation * ~page.transformation_matrix
+            annot.set_apn_matrix(fitz.Matrix(rotation))
+            doc.xref_set_key(annot.xref, "Rect", "[%g %g %g %g]" % tuple(position))
 
     def add_stamp(self, pdf_path: str, output_path: str,
                   page_index: int, rect: Tuple[float, float, float, float],
@@ -451,8 +514,7 @@ class PDFAnnotator(LoggerMixin):
             doc = fitz.open(pdf_path)
             page = doc[page_index]
             stamp_val = self._resolve_stamp(stamp_type)
-            annot = page.add_stamp_annot(fitz.Rect(rect), stamp=stamp_val)
-            annot.update()
+            self._place_stamp(doc, page, fitz.Rect(rect), stamp_val)
             temp_file = self._save_pdf(doc, pdf_path, output_path)
             stamp_name = stamp_type.name if isinstance(stamp_type, StampType) else str(stamp_type)
             self.logger.info(f"Stempel '{stamp_name}' hinzugefügt: Seite {page_index + 1}")
@@ -492,7 +554,7 @@ class PDFAnnotator(LoggerMixin):
         try:
             doc = fitz.open(pdf_path)
             page = doc[page_index]
-            annot = page.add_rect_annot(fitz.Rect(rect))
+            annot = page.add_rect_annot(displayed_to_page(page, fitz.Rect(rect)))
             annot.set_colors(stroke=color.to_tuple())
             if fill_color:
                 annot.set_colors(fill=fill_color.to_tuple())
@@ -535,7 +597,7 @@ class PDFAnnotator(LoggerMixin):
         try:
             doc = fitz.open(pdf_path)
             page = doc[page_index]
-            annot = page.add_circle_annot(fitz.Rect(rect))
+            annot = page.add_circle_annot(displayed_to_page(page, fitz.Rect(rect)))
             annot.set_colors(stroke=color.to_tuple())
             if fill_color:
                 annot.set_colors(fill=fill_color.to_tuple())
@@ -579,7 +641,9 @@ class PDFAnnotator(LoggerMixin):
         try:
             doc = fitz.open(pdf_path)
             page = doc[page_index]
-            annot = page.add_line_annot(fitz.Point(start), fitz.Point(end))
+            annot = page.add_line_annot(
+                displayed_to_page(page, fitz.Point(start)), displayed_to_page(page, fitz.Point(end))
+            )
             annot.set_colors(stroke=color.to_tuple())
             annot.set_border(width=width)
             annot.update()
@@ -633,7 +697,7 @@ class PDFAnnotator(LoggerMixin):
         try:
             doc = fitz.open(pdf_path)
             page = doc[page_index]
-            ink_list = [[fitz.Point(p) for p in path] for path in points]
+            ink_list = [[tuple(displayed_to_page(page, fitz.Point(p))) for p in path] for path in points]
             annot = page.add_ink_annot(ink_list)
             annot.set_colors(stroke=color.to_tuple())
             annot.set_border(width=width)
@@ -683,7 +747,7 @@ class PDFAnnotator(LoggerMixin):
                         annotations.append(Annotation(
                             type=annot_type,
                             page_index=page_idx,
-                            rect=tuple(annot.rect),
+                            rect=tuple(page_to_displayed(page, annot.rect)),
                             content=annot.info.get('content', ''),
                             author=annot.info.get('title', ''),
                             created_at=None,

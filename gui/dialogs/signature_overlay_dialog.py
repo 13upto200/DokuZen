@@ -15,10 +15,13 @@ from PySide6.QtWidgets import (
     QSpinBox, QDoubleSpinBox, QCheckBox, QFileDialog,
     QMessageBox, QWidget, QComboBox
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QPixmap
 
 from utils.logger import LoggerMixin
 from core.pdf.signature import SignatureOverlay, PYMUPDF_AVAILABLE
+from gui.widgets.pdf_page_view import PdfPageView
+from translator import tr
 
 
 # Voreingestellte Positionen (werden beim Anwenden auf die tatsächliche
@@ -38,7 +41,7 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
     Der Nutzer wählt:
     - Eingabe-PDF und Signatur-Bild
     - Zielseite (1-basiert)
-    - Voreingestellte oder manuelle Position
+    - Position: Voreinstellung, Klick oder Ziehen in der Seitenansicht, Zahlenwerte
     - Breite und Höhe (in PDF-Punkten; A4 = ca. 595 × 842 pt)
     - Ob das Seitenverhältnis des Bildes beibehalten werden soll
     - Ausgabe-PDF
@@ -49,7 +52,7 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
         self._setup_ui()
         if pdf_path:
             self._input_pdf.setText(pdf_path)
-            self._update_page_count()
+            self._suggest_output(pdf_path)
 
     # ------------------------------------------------------------------
     # UI-Aufbau
@@ -58,10 +61,19 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
     def _setup_ui(self):
         """Erstellt alle Bedienelemente."""
         self.setWindowTitle("Signatur-Overlay einbetten")
-        self.setMinimumSize(540, 560)
-        self.resize(580, 600)
+        self.setMinimumSize(880, 600)
+        self.resize(1080, 720)
 
-        layout = QVBoxLayout(self)
+        columns = QHBoxLayout(self)
+        layout = QVBoxLayout()
+        columns.addLayout(layout, 2)
+        preview = QVBoxLayout()
+        columns.addLayout(preview, 3)
+        self._page_view = PdfPageView()
+        preview.addWidget(self._page_view)
+        self._placement_label = QLabel()
+        self._placement_label.setWordWrap(True)
+        preview.addWidget(self._placement_label)
 
         # --- Dateien ---
         files_group = QGroupBox("Dateien")
@@ -104,7 +116,7 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
         layout.addWidget(files_group)
 
         # --- Position & Größe ---
-        pos_group = QGroupBox("Position & Größe  (1 Punkt ≈ 1/72 Zoll; A4 ≈ 595 × 842 pt)")
+        pos_group = QGroupBox("Position && Größe  (1 Punkt ≈ 1/72 Zoll; A4 ≈ 595 × 842 pt)")
         pos_form = QFormLayout(pos_group)
 
         # Voreinstellung
@@ -204,6 +216,15 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
         # Initialen Preset-Zustand anwenden
         self._on_preset_changed(self._preset_combo.currentText())
 
+        for spin in (self._x_spin, self._y_spin, self._width_spin, self._height_spin):
+            spin.valueChanged.connect(self._refresh_placement)
+        self._aspect_check.toggled.connect(self._refresh_placement)
+        self._y_auto_check.toggled.connect(self._refresh_placement)
+        self._input_sig.textChanged.connect(self._on_signature_changed)
+        self._page_spin.valueChanged.connect(self._show_page)
+        self._page_view.placed.connect(self._on_placed)
+        self._page_view.page_step.connect(self._page_spin.stepBy)
+
     # ------------------------------------------------------------------
     # Slots
     # ------------------------------------------------------------------
@@ -214,10 +235,11 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
         )
         if path:
             self._input_pdf.setText(path)
-            # Auto-Ausgabe vorbelegen
-            stem = Path(path).stem
-            parent = Path(path).parent
-            self._output_pdf.setText(str(parent / f"{stem}_signiert.pdf"))
+            self._suggest_output(path)
+
+    def _suggest_output(self, path: str):
+        """Schlägt eine Ausgabedatei neben dem Original vor."""
+        self._output_pdf.setText(str(Path(path).with_name(f"{Path(path).stem}_signiert.pdf")))
 
     def _browse_signature(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -241,6 +263,7 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
         pdf_path = self._input_pdf.text().strip()
         if not pdf_path or not Path(pdf_path).is_file():
             self._page_count_label.setText("(PDF noch nicht geladen)")
+            self._show_page()
             return
         if not PYMUPDF_AVAILABLE:
             return
@@ -253,6 +276,7 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
             self._page_spin.setMaximum(count)
         except Exception:
             self._page_count_label.setText("(Fehler beim Lesen)")
+        self._show_page()
 
     def _on_y_auto_changed(self, state: int):
         """Aktiviert/Deaktiviert den Y-Spinner je nach Auto-Checkbox."""
@@ -269,6 +293,7 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
             preset = _PRESETS.get(preset_name)
             if preset and preset.get("x") is not None:
                 self._x_spin.setValue(preset["x"])
+        self._refresh_placement()
 
     def _resolve_position(
         self, page_width: float, page_height: float, sig_width: float, sig_height: float
@@ -302,6 +327,69 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
 
         return x, y
 
+    def _placement(self) -> QRectF:
+        """Rahmen der Signatur auf der angezeigten Seite, so wie sie eingebettet wird."""
+        page_width, page_height = self._page_view.page_size()
+        if not page_width:
+            page_width, page_height = 595.0, 842.0
+        width, height = self._width_spin.value(), self._height_spin.value()
+        signature = self._input_sig.text().strip()
+        if self._aspect_check.isChecked() and Path(signature).is_file():
+            width, height = SignatureOverlay().fitted_size(signature, width, height)
+        x, y = self._resolve_position(page_width, page_height, width, height)
+        if y is None:
+            y = page_height - height - 50.0
+        return QRectF(x, y, width, height)
+
+    def _refresh_placement(self):
+        """Zeigt die eingestellte Position in der Seitenansicht."""
+        frame = self._placement()
+        self._page_view.set_frame(frame)
+        if not self._page_view.page_size()[0]:
+            self._placement_label.setText("")
+        elif self._page_view.frame_is_on_page():
+            self._placement_label.setText(
+                f"{tr('Seite')} {self._page_spin.value()}: X {frame.x():.0f}, Y {frame.y():.0f}, "
+                f"{frame.width():.0f} × {frame.height():.0f} pt")
+        else:
+            self._placement_label.setText(tr("Achtung: Der Rahmen liegt teilweise außerhalb der Seite."))
+
+    def _show_page(self):
+        path = self._input_pdf.text().strip()
+        if Path(path).is_file():
+            self._page_view.show_page(path, self._page_spin.value() - 1)
+        else:
+            self._page_view.clear()
+        self._refresh_placement()
+
+    def _on_signature_changed(self, path: str):
+        self._page_view.set_content(QPixmap(path.strip()) if Path(path.strip()).is_file() else None)
+        self._refresh_placement()
+
+    def _on_placed(self, frame: QRectF):
+        """Übernimmt eine in der Seitenansicht gewählte Stelle in die Zahlenfelder."""
+        fields = (
+            (self._x_spin, frame.x()), (self._y_spin, frame.y()),
+            (self._width_spin, frame.width()), (self._height_spin, frame.height()),
+        )
+        self._preset_combo.setCurrentText("Benutzerdefiniert")
+        self._y_auto_check.setChecked(False)
+        for spin, value in fields:
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.blockSignals(False)
+        self._refresh_placement()
+
+    def _confirm_despite_hint(self, term: str) -> bool:
+        """Ein Wort wie „Unterschrift“ steht auch über leeren Zeilen, daher entscheidet der Nutzer."""
+        answer = QMessageBox.question(
+            self, tr("Signatur bereits vorhanden?"),
+            tr("Auf der Zielseite steht „{term}“. Vielleicht ist sie schon unterschrieben.").format(term=term)
+            + "\n\n" + tr("Signatur trotzdem einfügen?"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
     def _on_apply(self):
         """Führt das Einbetten durch."""
         pdf_path = self._input_pdf.text().strip()
@@ -326,54 +414,38 @@ class SignatureOverlayDialog(QDialog, LoggerMixin):
             return
 
         page_index = self._page_spin.value() - 1  # 1-basiert → 0-basiert
-        width = self._width_spin.value()
-        height = self._height_spin.value()
         keep_aspect = self._aspect_check.isChecked()
 
-        # Tatsächliche Bildgröße und Seiten-Rect für Positions-Berechnung
-        try:
-            import fitz
-            doc = fitz.open(pdf_path)
-            page_rect = doc[page_index].rect if page_index < doc.page_count else fitz.Rect(0, 0, 595, 842)
-            doc.close()
-        except Exception:
-            page_rect = None
-
-        page_w = page_rect.width if page_rect else 595.0
-        page_h = page_rect.height if page_rect else 842.0
-
-        x, y = self._resolve_position(page_w, page_h, width, height)
+        frame = self._placement()
 
         # Signatur einbetten
         self._btn_apply.setEnabled(False)
         self._btn_apply.setText("Einbetten …")
 
         overlay = SignatureOverlay()
+        if self._detect_existing_check.isChecked():
+            hint = overlay.detect_existing_signature(pdf_path, page_index=page_index)
+            if hint.found and not self._confirm_despite_hint(hint.matched_term):
+                self._btn_apply.setEnabled(True)
+                self._btn_apply.setText("Signatur einbetten")
+                return
         result = overlay.embed_signature_checked(
             pdf_path=pdf_path,
             signature_path=sig_path,
             output_path=output_path,
             page_index=page_index,
-            x=x,
-            y=y,
-            width=width,
-            height=height,
+            x=frame.x(),
+            y=frame.y(),
+            width=frame.width(),
+            height=frame.height(),
             keep_aspect=keep_aspect,
-            skip_if_present=self._detect_existing_check.isChecked(),
+            skip_if_present=False,
         )
 
         self._btn_apply.setEnabled(True)
         self._btn_apply.setText("Signatur einbetten")
 
-        if result.success and result.skipped_existing:
-            QMessageBox.information(
-                self, "Signatur bereits vorhanden",
-                "Auf der Zielseite wurde bereits ein Signaturhinweis erkannt.\n"
-                "Das PDF wurde ohne zusätzliches Overlay übernommen.\n\n"
-                f"Datei: {output_path}"
-            )
-            self.accept()
-        elif result.success:
+        if result.success:
             QMessageBox.information(
                 self, "Erfolg",
                 f"Signatur wurde erfolgreich eingebettet.\n\nDatei: {output_path}"
