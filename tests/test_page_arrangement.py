@@ -118,6 +118,33 @@ def test_bookmarks_of_remaining_pages_stay(chapters, tmp_path, pages, toc):
                 assert dest["uri"] == "https://beispiel.test"
 
 
+@pytest.mark.parametrize(("pages", "titles"), [
+    ([1, 0], ["Links", "Netz 1", "Netz 2", "Teil", "S1", "Netz 3", "S2"]),
+    ([1], ["Links", "Netz 1", "Netz 2", "Teil", "Netz 3", "S2"]),
+    ([0], ["Links", "Netz 1", "Netz 2", "Teil", "S1", "Netz 3"]),  # Netz 4 gehört zu S2
+])
+def test_web_bookmarks_only_go_with_their_page(tmp_path, pages, titles):
+    source, target = str(tmp_path / "netz.pdf"), str(tmp_path / "neu.pdf")
+
+    def web(level, title):
+        return [level, title, -1, {"kind": fitz.LINK_URI, "uri": f"https://beispiel.test/{title[-1]}"}]
+
+    with fitz.open() as doc:
+        for _ in range(2):
+            doc.new_page()
+        doc.set_toc([[1, "Links", -1], web(2, "Netz 1"), web(2, "Netz 2"),
+                     [1, "Teil", -1], [2, "S1", 1], web(2, "Netz 3"), [1, "S2", 2], web(2, "Netz 4")])
+        doc.save(source)
+    pa.save_arranged(source, [pa.PageEntry(page) for page in pages], target)
+    with fitz.open(target) as doc:
+        found = doc.get_toc(simple=False)
+    assert [entry[1] for entry in found if entry[1] != "Netz 4"] == titles
+    assert ("Netz 4" in [entry[1] for entry in found]) == (1 in pages)
+    for _level, title, _page, dest in found:
+        if title.startswith("Netz"):
+            assert dest["uri"] == f"https://beispiel.test/{title[-1]}"
+
+
 def _everything(path):
     with fitz.open(path) as doc:
         parts = [doc.xref_object(x) for x in range(1, doc.xref_length())]

@@ -73,6 +73,7 @@ def _remaining_bookmarks(toc: list, positions: dict) -> list:
     Lesezeichen für die neue Anordnung; `positions` ordnet Originalseiten der neuen Seitenzahl zu.
 
     Fehlt die Seite eines übergeordneten Lesezeichens, führt es zum ersten erhaltenen Unterpunkt.
+    Webadressen und Überschriften ohne Seite entfallen nur mit der Seite, unter der sie stehen.
     """
     parents, path = [], []
     for level, *_ in toc:
@@ -90,19 +91,25 @@ def _remaining_bookmarks(toc: list, positions: dict) -> list:
                     targets.setdefault(parent, row)
                 parent = parents[parent]
 
-    result, kept = [], set()
+    gone, without_page = set(), set()  # mit einer Seite entfallen / ohne Seite, aber zu behalten
+    for row, (_level, _title, page, _dest) in enumerate(toc):
+        parent = parents[row]
+        if parent in gone or (page >= 1 and row not in targets):
+            gone.add(row)
+        elif page < 1 and row not in parents:
+            while row is not None:
+                without_page.add(row)
+                row = parents[row]
+
+    result = []
     for row, (level, title, page, dest) in enumerate(toc):
-        if page < 1:  # Webadresse oder reine Überschrift
-            keep = row in targets or (row not in parents and (parents[row] is None or parents[row] in kept))
-        else:
-            keep = row in targets
-            if keep:
-                target = toc[targets[row]]
-                page = positions[target[2]]
-                place = {key: target[3][key] for key in ("to", "zoom") if key in target[3]}
-                dest = {**dest, **place, "kind": fitz.LINK_GOTO, "page": page - 1}
+        keep = row in targets or row in without_page
+        if row in targets and page >= 1:
+            target = toc[targets[row]]
+            page = positions[target[2]]
+            place = {key: target[3][key] for key in ("to", "zoom") if key in target[3]}
+            dest = {**dest, **place, "kind": fitz.LINK_GOTO, "page": page - 1}
         if keep:
-            kept.add(row)
             result.append([level, title, page, dest])
     return result
 
