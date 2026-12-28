@@ -71,6 +71,8 @@ def _pdf(path, add=None):
     "erika.muster@mail.\nBeispiel.test",
     "erika.muster@beispiel.co\nm",
     "ERIKA@BEISPIEL.\nTEST",
+    "erika@beispiel.co.\nuk",
+    "erika@mail.beispiel.\nde",
     "erika@bei-\nspiel.\ntest",
     "jörg.müller@bücher.test",
 ])
@@ -94,7 +96,8 @@ def test_neighbouring_lines_are_not_taken(before, after):
 
 @pytest.mark.parametrize("domain", ["beispiel.ai", "beispiel.co", "beispiel.app", "mail.beispiel.digital"])
 def test_sentence_after_an_address_stays(domain):
-    assert _emails(f"Mail an info@{domain}.\nbitte anrufen") == [f"info@{domain}"]
+    for word in ("bitte anrufen", "an die Redaktion", "in Berlin", "online bestellen"):
+        assert _emails(f"Mail an info@{domain}.\n{word}") == [f"info@{domain}"]
 
 
 @pytest.mark.parametrize("second", ["m@beispiel.test", "max.muster@beispiel.test", "m_1@bei-\nspiel.test"])

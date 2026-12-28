@@ -65,6 +65,10 @@ _TRENNBARE_ENDUNGEN = {"com", "net", "org", "info", "biz", "online", "shop", "em
 # Nach diesen Endungen ist ein Punkt am Zeilenende das Satzende.
 _ENDUNGEN = _TRENNBARE_ENDUNGEN | {"de", "at", "ch", "eu", "li", "lu", "fr", "it", "nl", "be", "uk", "us", "io", "test"}
 
+# Nach einem Punkt am Zeilenende setzen nur diese die Domain fort. „online“ oder „an“ beginnt eher einen Satz.
+_NACH_PUNKT = _ENDUNGEN - {"info", "online", "shop", "email", "berlin", "bayern", "hamburg"}
+_NACH_CO = {"uk", "jp", "nz", "za", "kr", "il", "at"}  # .co.uk, .ac.at
+
 
 def _mail_spans(text: str) -> Iterator[Tuple[int, int]]:
     """Anfang und Ende jeder Mailadresse, auch wenn sie über das Zeilenende geht."""
@@ -135,9 +139,9 @@ def _continues(domain: str, teil: str) -> bool:
     fertig = bool(vorn) and len(endung) > 1
     if domain[-1] == ".":
         if fertig and endung in _ENDUNGEN | {"co", "ac"}:
-            return endung in {"co", "ac"} and klein and len(teil.rstrip(".")) == 2
+            return endung in {"co", "ac"} and teil.rstrip(".") in _NACH_CO
         if fertig:  # sonst ist es der Punkt am Satzende
-            return klein and (mit_endung or teil.rstrip(".") in _ENDUNGEN)
+            return klein and (mit_endung or teil.rstrip(".") in _NACH_PUNKT)
         return klein or mit_endung or teil.isupper()
     if domain[-1] == "-":
         return klein or mit_endung
