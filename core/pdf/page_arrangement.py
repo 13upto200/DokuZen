@@ -158,7 +158,8 @@ def save_arranged(source_path: str, entries: List[PageEntry], target_path: str) 
         for position, entry in enumerate(entries, 1):
             positions.setdefault(entry.source + 1, position)
         bookmarks = _remaining_bookmarks(toc, positions, actions)
-        if [entry[:3] for entry in bookmarks] != [entry[:3] for entry in _bookmarks(doc)[0]]:
+        # Ohne lesbare Lesezeichen bleibt, was select() behält: PyMuPDF liefert bei manchen Verweisen keine.
+        if toc and [entry[:3] for entry in bookmarks] != [entry[:3] for entry in _bookmarks(doc)[0]]:
             doc.set_toc(bookmarks)
             for old, new in zip(bookmarks, doc.get_toc(simple=False)):
                 if old[3].get("action"):

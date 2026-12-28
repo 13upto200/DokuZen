@@ -193,6 +193,22 @@ def test_other_bookmark_actions_are_kept_word_for_word(tmp_path, action, indirec
     assert before["Oben"] and read(target) == [("S1", None), ("Oben", before["Oben"]), ("Blatt", before["Blatt"])]
 
 
+def test_bookmarks_that_cannot_be_read_are_not_removed(tmp_path):
+    source, target = str(tmp_path / "in.pdf"), str(tmp_path / "out.pdf")
+    with fitz.open() as doc:
+        doc.new_page()
+        doc.set_toc([[1, "Anfang", 1], [1, "Andere", -1]])
+        other = doc.get_toc(simple=False)[1][3]["xref"]
+        doc.xref_set_key(other, "A", "<</S/GoToR/F(andere.pdf)/D[1/XYZ 10 20 0]>>")
+        doc.save(source)
+    with fitz.open(source) as doc:
+        assert doc.get_toc() == []  # Seite 2 der anderen Datei gibt es hier nicht
+    pa.save_arranged(source, [pa.PageEntry(0), pa.PageEntry(0)], target)
+    with fitz.open(target) as doc:
+        objects = "".join(doc.xref_object(xref, compressed=True) for xref in range(1, doc.xref_length()))
+    assert "/Title(Anfang)" in objects and "/F(andere.pdf)" in objects
+
+
 def _everything(path):
     with fitz.open(path) as doc:
         parts = [doc.xref_object(x) for x in range(1, doc.xref_length())]
