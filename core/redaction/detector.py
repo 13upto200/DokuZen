@@ -58,6 +58,7 @@ _BUCHSTABEN = "A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F"
 _VOR_DEM_AT = re.compile(rf"[{_BUCHSTABEN}0-9._%+-]")
 _DOMAINTEIL = re.compile(rf"[{_BUCHSTABEN}0-9.-]*")
 _DOMAIN = re.compile(rf"[{_BUCHSTABEN}0-9][{_BUCHSTABEN}0-9.-]*\.[{_BUCHSTABEN}]{{2,}}")
+_WEITERE_ADRESSE = re.compile(rf"[{_BUCHSTABEN}0-9._%+-]*@")
 _MIT_ENDUNG = re.compile(rf"[{_BUCHSTABEN}0-9-]\.[{_BUCHSTABEN}]{{2,}}")
 # Bricht eine dieser Endungen um, gehört der Rest zur Adresse („co“ + „m“).
 _TRENNBARE_ENDUNGEN = {"com", "net", "org", "info", "biz", "online", "shop", "email", "berlin", "bayern", "hamburg"}
@@ -114,7 +115,7 @@ def _domain_end(text: str, pos: int) -> Optional[int]:
     domain, stellen = text[pos:ende], list(range(pos, ende))
     for _ in range(3):
         umbruch = _UMBRUCH_NACH.match(text, ende)
-        if umbruch is None:
+        if umbruch is None or _WEITERE_ADRESSE.match(text, umbruch.end()):
             break
         pos, ende = umbruch.end(), _DOMAINTEIL.match(text, umbruch.end()).end()
         if not (umbruch[0][0] in "\u00AD\u2010" or _continues(domain, text[pos:ende])):
@@ -135,7 +136,9 @@ def _continues(domain: str, teil: str) -> bool:
     if domain[-1] == ".":
         if fertig and endung in _ENDUNGEN | {"co", "ac"}:
             return endung in {"co", "ac"} and klein and len(teil.rstrip(".")) == 2
-        return klein or (not fertig and (mit_endung or teil.isupper()))
+        if fertig:  # sonst ist es der Punkt am Satzende
+            return klein and (mit_endung or teil.rstrip(".") in _ENDUNGEN)
+        return klein or mit_endung or teil.isupper()
     if domain[-1] == "-":
         return klein or mit_endung
     if teil[0] == ".":
@@ -595,13 +598,27 @@ def has_unlinked_text(path: str) -> bool:
                     verknuepft.add(xref)
                     offen.append(doc.xref_object(xref, compressed=True))
         return any(
-            _ZEIGT_TEXT.search(_KOMMENTAR.sub(lambda m: m[1] or b" ", doc.xref_stream(xref) or b""))
+            _ZEIGT_TEXT.search(_without_comments(doc.xref_stream(xref) or b""))
             for xref in range(1, doc.xref_length())
             if xref not in verknuepft and doc.xref_is_stream(xref)
         )
 
 
-_KOMMENTAR = re.compile(rb"(\((?:\\.|[^\\()])*\))|%[^\r\n]*", re.DOTALL)  # Zeichenketten bleiben
+def _without_comments(inhalt: bytes) -> bytes:
+    """Datenstrom ohne Kommentare; ein % in einer Zeichenkette, auch in einer verschachtelten, bleibt."""
+    teile, start, pos, tiefe = [], 0, 0, 0
+    while fund := _KLAMMER_ODER_PROZENT.search(inhalt, pos):
+        pos, zeichen = fund.end(), fund[0]
+        if zeichen == b"%" and not tiefe:
+            teile.append(inhalt[start:fund.start()])
+            start = pos = _ZEILENENDE.search(inhalt, pos).start()
+        elif zeichen in b"()":
+            tiefe = max(0, tiefe + (1 if zeichen == b"(" else -1))
+    return b" ".join([*teile, inhalt[start:]])
+
+
+_KLAMMER_ODER_PROZENT = re.compile(rb"\\.|[()%]", re.DOTALL)
+_ZEILENENDE = re.compile(rb"[\r\n]|\Z")
 _ZEIGT_TEXT = re.compile(rb"[)\]>]\s*(?:T[jJ]\b|['\"](?=\s|$))")
 
 

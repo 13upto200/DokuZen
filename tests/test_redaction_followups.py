@@ -92,6 +92,17 @@ def test_neighbouring_lines_are_not_taken(before, after):
     assert _emails(f"{before}erika@beispiel.test{after}") == ["erika@beispiel.test"]
 
 
+@pytest.mark.parametrize("domain", ["beispiel.ai", "beispiel.co", "beispiel.app", "mail.beispiel.digital"])
+def test_sentence_after_an_address_stays(domain):
+    assert _emails(f"Mail an info@{domain}.\nbitte anrufen") == [f"info@{domain}"]
+
+
+@pytest.mark.parametrize("second", ["m@beispiel.test", "max.muster@beispiel.test", "m_1@bei-\nspiel.test"])
+@pytest.mark.parametrize("first", ["info@beispiel.co", "info@beispiel.t", "info@beispiel.test"])
+def test_addresses_below_each_other_stay_separate(first, second):
+    assert _emails(f"{first}\n{second}")[-1] == second
+
+
 @pytest.mark.parametrize("text", ["Treffen @\nBahnhof. Ende", "a@b\nc d", "Preis 3.\n4 Stück", "x@\n\ny.test"])
 def test_line_break_makes_no_address(text):
     assert _emails(text) == []
@@ -364,6 +375,29 @@ def test_comment_in_a_stream_is_no_text(tmp_path):
         doc.update_stream(loose, b"0 0 5 5 re f % (nur Kommentar) Tj\n", new=True)
         doc.save(tmp_path / "in.pdf")
     assert not has_unlinked_text(str(tmp_path / "in.pdf"))
+
+
+@pytest.mark.parametrize("inhalt", [
+    b"BT (Rabatt 20% (netto)) Tj ET", b"BT (a (b) 20%) Tj ET", b"BT (a \\( 20%) Tj ET", b"% (\nBT (Text) Tj ET"])
+def test_percent_sign_in_a_string_is_no_comment(tmp_path, inhalt):
+    with fitz.open(_pdf(tmp_path / "quelle.pdf")) as doc:
+        loose = doc.get_new_xref()
+        doc.update_object(loose, "<<>>")
+        doc.update_stream(loose, inhalt, new=True)
+        doc.save(tmp_path / "in.pdf")
+    assert has_unlinked_text(str(tmp_path / "in.pdf"))
+
+
+def test_nested_brackets_do_not_keep_replacement_text(tmp_path):
+    def add(doc, page):
+        page.insert_text((60, 300), "Sichtbar", fontsize=12)
+        xref = page.get_contents()[-1]
+        doc.update_stream(xref, f"/Span <</ActualText (Frau ({NAME}) hier)>> BDC\n".encode()
+                          + doc.xref_stream(xref) + b"\nEMC")
+
+    source, target = _pdf(tmp_path / "in.pdf", add), tmp_path / "out.pdf"
+    assert batch_redact(source, target).success
+    assert "Frau (" not in _everything(target) and "Sichtbar" in _everything(target)
 
 
 def test_ordinary_file_is_not_reported(tmp_path):
