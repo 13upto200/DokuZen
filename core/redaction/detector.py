@@ -691,6 +691,12 @@ _FORM = {"Type", "Subtype", "FormType", "BBox", "Matrix", "Resources", "Group", 
          "Length", "Filter", "DecodeParms"}
 _BILD = {"Type", "Subtype", "Width", "Height", "ColorSpace", "BitsPerComponent", "Intent", "ImageMask", "Mask",
          "Decode", "Interpolate", "SMask", "SMaskInData", "Matte", "OC", "Length", "Filter", "DecodeParms"}
+_SCHRIFT = {"Type", "Subtype", "Name", "BaseFont", "FirstChar", "LastChar", "Widths", "FontDescriptor", "Encoding",
+            "ToUnicode", "DescendantFonts", "CIDSystemInfo", "DW", "W", "DW2", "W2", "CIDToGIDMap", "FontBBox",
+            "FontMatrix", "CharProcs", "Resources"}
+_SCHRIFTANGABEN = {"Type", "FontName", "FontFamily", "FontStretch", "FontWeight", "Flags", "FontBBox", "ItalicAngle",
+                   "Ascent", "Descent", "Leading", "CapHeight", "XHeight", "StemV", "StemH", "AvgWidth", "MaxWidth",
+                   "MissingWidth", "FontFile", "FontFile2", "FontFile3", "CharSet", "Style", "Lang", "FD", "CIDSet"}
 # Diese Objekte gehören nie zur Ebenenverwaltung, auch wenn ein Eintrag auf sie zeigt.
 _KEINE_EBENE = {"/Catalog", "/Pages", "/Page", "/Annot", "/Font", "/FontDescriptor", "/Encoding", "/XObject",
                 "/Pattern", "/ExtGState", "/StructTreeRoot", "/StructElem", "/Sig"}
@@ -789,13 +795,14 @@ def _remove_hidden_content(doc) -> None:
     # geschwärzte Stellen sind darin bereits entfernt.
     doc.scrub(hidden_text=False, redactions=False)
     doc.set_toc([])
-    _remove_pattern_text(doc)
+    _remove_unsearched_text(doc)
     erlaubt = {doc.pdf_catalog(): _KATALOG, **{page.xref: _SEITE for page in doc}}
     seiteninhalte = {xref for page in doc for xref in page.get_contents()}
     for xref in range(1, doc.xref_length()):
         art, unterart = (doc.xref_get_key(xref, name)[1] for name in ("Type", "Subtype"))
         _keep_entries(doc, xref, erlaubt.get(xref) or (
-            _SEITENBAUM if art == "/Pages" else {"/Form": _FORM, "/Image": _BILD}.get(unterart)))
+            {"/Pages": _SEITENBAUM, "/Font": _SCHRIFT, "/FontDescriptor": _SCHRIFTANGABEN}.get(art)
+            or {"/Form": _FORM, "/Image": _BILD}.get(unterart)))
         objekt = doc.xref_object(xref, compressed=True)
         if (neu := _ERSATZTEXT.sub("", objekt)) != objekt:
             if neu.startswith("<<"):
@@ -812,10 +819,29 @@ def _remove_hidden_content(doc) -> None:
         doc.xref_set_key(doc.pdf_catalog(), "OCProperties", ebenen)
 
 
-def _remove_pattern_text(doc) -> None:
-    """Entfernt Text aus Füllmustern. Die Suche findet ihn dort nicht, er bliebe also unbemerkt stehen."""
+def _mask_groups(doc) -> List[int]:
+    """Objektnummern der Zeichnungen, die als weiche Maske dienen."""
+    gruppen = []
     for xref in range(1, doc.xref_length()):
-        if doc.xref_get_key(xref, "PatternType")[1] != "1" or not doc.xref_is_stream(xref):
+        objekt = doc.xref_object(xref, compressed=True)
+        # Bei Bildern ist die Maske selbst ein Bild, dort gibt es keinen Eintrag G.
+        for fund in re.finditer(r"/SMask\s*(?:<<|(\d+) \d+ R\b)", objekt):
+            maske = objekt[fund.start():] if fund[1] is None else doc.xref_object(int(fund[1]), compressed=True)
+            gruppe = dict(_entries(maske)).get("G", "") if "<<" in maske else ""
+            if ziel := re.fullmatch(r"\s*(\d+) \d+ R\s*", gruppe):
+                gruppen.append(int(ziel[1]))
+    return gruppen
+
+
+def _remove_unsearched_text(doc) -> None:
+    """Entfernt Text aus Füllmustern und weichen Masken.
+
+    Die Suche findet ihn in Mustern nicht, und eine Schwärzung der Seite erreicht beide nicht.
+    Er bliebe also stehen, obwohl die Seite geschwärzt aussieht.
+    """
+    muster = [xref for xref in range(1, doc.xref_length()) if doc.xref_get_key(xref, "PatternType")[1] == "1"]
+    for xref in dict.fromkeys(muster + _mask_groups(doc)):
+        if not doc.xref_is_stream(xref):
             continue
         # Eine Hilfsseite mit demselben Inhalt, denn MuPDF bearbeitet nur Seiten.
         seite = doc.new_page()
