@@ -275,6 +275,7 @@ def batch_redact(
             RedactionDetector,
             RedactionApplier,
             extract_page_text_and_char_rects,
+            has_unlinked_text,
             SensitiveType,
             open_for_redaction,
         )
@@ -312,6 +313,7 @@ def batch_redact(
     doc = None
     all_matches = []
     try:
+        unlinked = has_unlinked_text(src)
         doc = open_for_redaction(src)
         for i, page in enumerate(doc):
             text, char_rects = extract_page_text_and_char_rects(page)
@@ -345,7 +347,7 @@ def batch_redact(
             action="redact",
             input_files=[src],
             output_file=dst,
-            error="Anwendung der Schwärzungen auf PDF fehlgeschlagen.",
+            error=f"Anwendung der Schwärzungen auf PDF fehlgeschlagen. {applier.last_error}".strip(),
         )
 
     stats = applier.last_redaction_stats
@@ -359,9 +361,12 @@ def batch_redact(
             "total_matches": len(all_matches),
             "redacted_count": stats["redacted"],
             "missed_count": missed,
-            "hinweis": "Bitte die Datei vor der Weitergabe selbst prüfen."
-            if all_matches
-            else "Keine Treffer gefunden, im Text wurde nichts geschwärzt. Bitte die Datei selbst prüfen.",
+            "hinweis": ("Bitte die Datei vor der Weitergabe selbst prüfen."
+                        if all_matches
+                        else "Keine Treffer gefunden, im Text wurde nichts geschwärzt. Bitte die Datei selbst prüfen.")
+            + (" Die Quelldatei enthält Text, der nicht mehr angezeigt wird, etwa aus einer Schwärzung mit einer "
+               "Version vor 1.0.2. In der neuen Datei fehlt er, bereits weitergegebene Kopien enthalten ihn weiter."
+               if unlinked else ""),
         },
         error=f"{missed} Treffer konnten nicht geschwärzt werden und stehen noch in {dst}." if missed else None,
     )

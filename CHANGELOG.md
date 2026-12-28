@@ -5,6 +5,18 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+### Security (2026-12-28, Schwärzung in PDFs)
+- **Früher geschwärzte Dateien:** Enthält eine PDF Text, den kein Programm mehr anzeigt, weist DokuZen beim Scannen darauf hin. So fallen Dateien auf, die mit einer Version vor 1.0.2 geschwärzt wurden. „Schwärzen“ erzeugt daraus auch ohne ausgewählte Treffer eine Kopie ohne diesen Text.
+- **Umgebrochene E-Mail-Adressen** werden erkannt und geschwärzt, Adressen mit Umlauten ebenso. Steht am Zeilenende ein Punkt, ist nicht immer zu entscheiden, ob die Adresse weitergeht oder ein neuer Satz beginnt; dann endet der Treffer am Zeilenende. Solche Stellen bitte vor der Weitergabe ansehen.
+- **Zerlegte Umlaute:** „Müller“ wird auch gefunden, wenn das „ü“ in der Datei aus „u“ und eigenem Trema besteht.
+- **Ausgeblendete Ebenen:** Ein Kommentar oder Formularfeld auf einer ausgeblendeten Ebene wurde in der geschwärzten Kopie sichtbar. Er bleibt jetzt ausgeblendet, auch wenn seine Darstellung eine eigene Ebene hat.
+- **Füllmuster:** Text in Füllmustern entfällt, weil ihn die Suche nicht prüfen kann. Die Zeichnung des Musters bleibt, ihr Alternativtext entfällt.
+- **Eigene Einträge** an Bildern und im Seitenbaum entfallen, ebenso solche mit Schrägstrich im Namen.
+
+### Fixed (2026-12-28, Schwärzung in PDFs)
+- Eigene Einträge mit Leerzeichen im Namen brachen die Schwärzung ab. Scheitert sie, nennt die Meldung jetzt den Grund.
+- Ein Bild mit Alternativtext konnte in der geschwärzten Kopie fehlen.
+
 ### Added (2026-12-28, PDF-Seiten ordnen und Inhalte platzieren)
 - **Seitenansicht zum Platzieren:** Die Dialoge für Signatur und Annotationen zeigen die gewählte Seite. Ein Klick oder ein aufgezogener Rahmen bestimmt die Stelle, Pfeiltasten verschieben sie genau. Die Zahlenfelder bleiben und zeigen dieselbe Position.
 - **PDF-Seiten verwalten:** Seiten lassen sich mit der Maus, mit `Alt+Pfeil` oder über eine Zielposition verschieben. Jede Seite trägt ihre neue Nummer und die im Original, bevor gespeichert wird.
