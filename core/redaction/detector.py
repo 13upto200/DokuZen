@@ -65,9 +65,12 @@ _TRENNBARE_ENDUNGEN = {"com", "net", "org", "info", "biz", "online", "shop", "em
 # Nach diesen Endungen ist ein Punkt am Zeilenende das Satzende.
 _ENDUNGEN = _TRENNBARE_ENDUNGEN | {"de", "at", "ch", "eu", "li", "lu", "fr", "it", "nl", "be", "uk", "us", "io", "test"}
 
-# Nach einem Punkt am Zeilenende setzen nur diese die Domain fort. „online“ oder „an“ beginnt eher einen Satz.
-_NACH_PUNKT = _ENDUNGEN - {"info", "online", "shop", "email", "berlin", "bayern", "hamburg"}
-_NACH_CO = {"uk", "jp", "nz", "za", "kr", "il", "at"}  # .co.uk, .ac.at
+# Ebenso nach jeder Endung aus zwei Buchstaben (Länder) und nach diesen.
+_NEUE_ENDUNGEN = {"app", "dev", "cloud", "digital", "tech", "store", "care", "team", "koeln", "jetzt"}
+_NACH_CO = {"uk", "jp", "nz", "za", "kr", "il", "at", "in"}  # .co.uk, .ac.at
+# Diese setzen die Domain nach einem Punkt nur fort, wenn sie allein stehen; „in Berlin“ beginnt einen Satz.
+_AUCH_WOERTER = {"in", "info", "online", "shop", "email", "berlin", "bayern", "hamburg"}
+_STEHT_ALLEIN = re.compile(r"[ \t]*(?:[\r\n,;)>\]]|\Z)")
 
 
 def _mail_spans(text: str) -> Iterator[Tuple[int, int]]:
@@ -122,7 +125,7 @@ def _domain_end(text: str, pos: int) -> Optional[int]:
         if umbruch is None or _WEITERE_ADRESSE.match(text, umbruch.end()):
             break
         pos, ende = umbruch.end(), _DOMAINTEIL.match(text, umbruch.end()).end()
-        if not (umbruch[0][0] in "\u00AD\u2010" or _continues(domain, text[pos:ende])):
+        if not (umbruch[0][0] in "\u00AD\u2010" or _continues(domain, text[pos:ende], _STEHT_ALLEIN.match(text, ende) is not None)):
             break
         domain += text[pos:ende]
         stellen += range(pos, ende)
@@ -130,18 +133,20 @@ def _domain_end(text: str, pos: int) -> Optional[int]:
     return stellen[fund.end() - 1] + 1 if fund else None
 
 
-def _continues(domain: str, teil: str) -> bool:
-    """Ob ``teil`` am Anfang der nächsten Zeile die Domain fortsetzt."""
+def _continues(domain: str, teil: str, allein: bool) -> bool:
+    """Ob ``teil`` am Anfang der nächsten Zeile die Domain fortsetzt; ``allein``: danach folgt kein Wort."""
     if not domain or not teil:
         return False
     klein, mit_endung = not teil[0].isupper(), bool(_MIT_ENDUNG.search(teil))
     *vorn, endung = domain.rstrip(".-").lower().split(".")
     fertig = bool(vorn) and len(endung) > 1
     if domain[-1] == ".":
-        if fertig and endung in _ENDUNGEN | {"co", "ac"}:
-            return endung in {"co", "ac"} and teil.rstrip(".") in _NACH_CO
+        wort = teil.rstrip(".")
+        passt = wort not in _AUCH_WOERTER or allein
+        if fertig and (len(endung) == 2 or endung in _ENDUNGEN | _NEUE_ENDUNGEN):
+            return endung in {"co", "ac"} and wort in _NACH_CO and passt
         if fertig:  # sonst ist es der Punkt am Satzende
-            return klein and (mit_endung or teil.rstrip(".") in _NACH_PUNKT)
+            return klein and not teil.startswith("www.") and (mit_endung or (wort in _ENDUNGEN and passt))
         return klein or mit_endung or teil.isupper()
     if domain[-1] == "-":
         return klein or mit_endung
