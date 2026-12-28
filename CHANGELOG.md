@@ -7,10 +7,10 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ### Security (2026-12-28, Schwärzung in PDFs)
 - **Früher geschwärzte Dateien:** Enthält eine PDF Text, den kein Programm mehr anzeigt, weist DokuZen beim Scannen darauf hin. So fallen Dateien auf, die mit einer Version vor 1.0.2 geschwärzt wurden. „Schwärzen“ erzeugt daraus auch ohne ausgewählte Treffer eine Kopie ohne diesen Text.
-- **Umgebrochene E-Mail-Adressen** werden erkannt und vollständig geschwärzt.
+- **Umgebrochene E-Mail-Adressen** werden erkannt und vollständig geschwärzt, Adressen mit Umlauten ebenso.
 - **Zerlegte Umlaute:** „Müller“ wird auch gefunden, wenn das „ü“ in der Datei aus „u“ und eigenem Trema besteht.
-- **Ausgeblendete Ebenen:** Ein Kommentar oder Formularfeld auf einer ausgeblendeten Ebene wurde in der geschwärzten Kopie sichtbar. Er bleibt jetzt ausgeblendet.
-- **Füllmuster:** Text in Füllmustern entfällt, weil ihn die Suche nicht prüfen kann. Die Zeichnung des Musters bleibt.
+- **Ausgeblendete Ebenen:** Ein Kommentar oder Formularfeld auf einer ausgeblendeten Ebene wurde in der geschwärzten Kopie sichtbar. Er bleibt jetzt ausgeblendet, auch wenn seine Darstellung eine eigene Ebene hat.
+- **Füllmuster:** Text in Füllmustern entfällt, weil ihn die Suche nicht prüfen kann. Die Zeichnung des Musters bleibt, ihr Alternativtext entfällt.
 - **Eigene Einträge** an Bildern und im Seitenbaum entfallen, ebenso solche mit Schrägstrich im Namen.
 
 ### Fixed (2026-12-28, Schwärzung in PDFs)

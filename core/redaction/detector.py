@@ -10,7 +10,7 @@ import os
 import re
 import tempfile
 import unicodedata
-from typing import List, Set, Dict, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Set, Tuple
 from dataclasses import dataclass
 from pathlib import Path
 from enum import Enum
@@ -49,19 +49,100 @@ class Match:
     rects: Optional[List[Tuple[float, float, float, float]]] = None
 
 
-# Adressen brechen am Zeilenende um, meist an einem Satzzeichen. Fehlt vor dem Umbruch noch die
-# Endung, geht die Domain auch mitten im Wort weiter. Nach einem Punkt beginnt groß ein neuer Satz.
+# Mailadressen werden vom @ aus nach beiden Seiten gelesen, damit ein Zeilenumbruch darin möglich
+# ist und lange Texte ohne Adresse nichts kosten.
 _UMBRUCH = r"[\u00AD\u2010]?[ \t]*\r?\n[ \t]*"
-_ADRESSZEICHEN = r"[A-Za-z0-9._%+-]"
-_EMAIL = (
-    rf"\b(?:{_ADRESSZEICHEN}*(?:(?<=[_%+-]){_UMBRUCH}|(?<=[A-Za-z0-9]){_UMBRUCH}(?=[._%+-])))?"
-    rf"{_ADRESSZEICHEN}+(?:{_UMBRUCH})?@(?:{_UMBRUCH})?(?:[A-Za-z0-9-]+{_UMBRUCH})?"
-    rf"[A-Za-z0-9.-]+(?:(?<=[.-]){_UMBRUCH}(?-i:[a-z0-9])[A-Za-z0-9.-]*)?"
-    rf"(?:{_UMBRUCH})?\.(?:[A-Za-z]{{2,}}|[A-Za-z]?{_UMBRUCH}(?-i:[a-z]+))\b"
-)
-# „max.“ vor dem Umbruch sieht aus wie ein Satzende. Zur Adresse zählt es nur, wo eine beginnen
-# kann: allein am Zeilenanfang oder nach einem Zeichen wie dem Doppelpunkt.
-_ADRESSANFANG = re.compile(rf"(?:^|[\n:;,<(\[|])[ \t]*(\b{_ADRESSZEICHEN}+\.){_UMBRUCH}\Z")
+_UMBRUCH_NACH = re.compile(_UMBRUCH)
+_UMBRUCH_VOR = re.compile(_UMBRUCH + r"\Z")
+_BUCHSTABEN = "A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F"
+_VOR_DEM_AT = re.compile(rf"[{_BUCHSTABEN}0-9._%+-]")
+_DOMAINTEIL = re.compile(rf"[{_BUCHSTABEN}0-9.-]*")
+_DOMAIN = re.compile(rf"[{_BUCHSTABEN}0-9][{_BUCHSTABEN}0-9.-]*\.[{_BUCHSTABEN}]{{2,}}")
+_MIT_ENDUNG = re.compile(rf"[{_BUCHSTABEN}0-9-]\.[{_BUCHSTABEN}]{{2,}}")
+# Bricht eine dieser Endungen um, gehört der Rest zur Adresse („co“ + „m“).
+_TRENNBARE_ENDUNGEN = {"com", "net", "org", "info", "biz", "online", "shop", "email", "berlin", "bayern", "hamburg"}
+# Nach diesen Endungen ist ein Punkt am Zeilenende das Satzende.
+_ENDUNGEN = _TRENNBARE_ENDUNGEN | {"de", "at", "ch", "eu", "li", "lu", "fr", "it", "nl", "be", "uk", "us", "io", "test"}
+
+
+def _mail_spans(text: str) -> Iterator[Tuple[int, int]]:
+    """Anfang und Ende jeder Mailadresse, auch wenn sie über das Zeilenende geht."""
+    bis = 0
+    for at in re.finditer("@", text):
+        start, ende = _local_start(text, at.start(), bis), _domain_end(text, at.end())
+        if start is not None and ende is not None:
+            yield start, ende
+            bis = ende
+
+
+def _word_before(text: str, ende: int, bis: int) -> Tuple[int, Optional[int]]:
+    """Beginn der Adresszeichen vor ``ende`` und das erste Zeichen, mit dem eine Adresse anfangen kann."""
+    start = ende
+    while start > bis and _VOR_DEM_AT.match(text[start - 1]):
+        start -= 1
+    return start, next((i for i in range(start, ende) if text[i] not in ".%+-"), None)
+
+
+def _local_start(text: str, at: int, bis: int) -> Optional[int]:
+    umbruch = _UMBRUCH_VOR.search(text, max(bis, at - 200), at)
+    start, anfang = _word_before(text, umbruch.start() if umbruch else at, bis)
+    umbruch = _UMBRUCH_VOR.search(text, max(bis, start - 200), start)
+    if anfang is None or umbruch is None:
+        return anfang
+    ende = umbruch.start()
+    vorher, erstes = _word_before(text, ende, bis)
+    if erstes is None:
+        return anfang
+    if (text[ende] in "\u00AD\u2010" or text[ende - 1] in "_+-" or text[start] in "._%+"
+            or (text[ende - 1] == "." and _starts_address(text, vorher, erstes))):
+        return erstes
+    return anfang
+
+
+def _starts_address(text: str, vorher: int, erstes: int) -> bool:
+    """Ob „max.“ am Zeilenende eine Adresse beginnt und kein Satz endet, wie bei „Kontakt.“."""
+    zeile = text[max(0, vorher - 200):vorher].rpartition("\n")[2].rstrip(" \t")
+    if zeile and zeile[-1] in ":<([|":
+        return True
+    return (not zeile or zeile[-1] in ",;") and not text[erstes].isupper()
+
+
+def _domain_end(text: str, pos: int) -> Optional[int]:
+    if umbruch := _UMBRUCH_NACH.match(text, pos):
+        pos = umbruch.end()
+    ende = _DOMAINTEIL.match(text, pos).end()
+    domain, stellen = text[pos:ende], list(range(pos, ende))
+    for _ in range(3):
+        umbruch = _UMBRUCH_NACH.match(text, ende)
+        if umbruch is None:
+            break
+        pos, ende = umbruch.end(), _DOMAINTEIL.match(text, umbruch.end()).end()
+        if not (umbruch[0][0] in "\u00AD\u2010" or _continues(domain, text[pos:ende])):
+            break
+        domain += text[pos:ende]
+        stellen += range(pos, ende)
+    fund = _DOMAIN.match(domain)
+    return stellen[fund.end() - 1] + 1 if fund else None
+
+
+def _continues(domain: str, teil: str) -> bool:
+    """Ob ``teil`` am Anfang der nächsten Zeile die Domain fortsetzt."""
+    if not domain or not teil:
+        return False
+    klein, mit_endung = not teil[0].isupper(), bool(_MIT_ENDUNG.search(teil))
+    *vorn, endung = domain.rstrip(".-").lower().split(".")
+    fertig = bool(vorn) and len(endung) > 1
+    if domain[-1] == ".":
+        if fertig and endung in _ENDUNGEN | {"co", "ac"}:
+            return endung in {"co", "ac"} and klein and len(teil.rstrip(".")) == 2
+        return klein or (not fertig and (mit_endung or teil.isupper()))
+    if domain[-1] == "-":
+        return klein or mit_endung
+    if teil[0] == ".":
+        return teil[1:2].isalnum()
+    if not vorn:
+        return mit_endung
+    return klein and (not fertig or endung + teil.rstrip(".") in _TRENNBARE_ENDUNGEN - {endung})
 
 
 def _composed(text: str) -> Tuple[str, List[int]]:
@@ -95,9 +176,6 @@ class RedactionDetector(LoggerMixin):
     
     # Regex-Patterns für deutsche Formate
     PATTERNS = {
-        # Bugsweep 28 BUG-5: in der TLD-Zeichenklasse stand ein versehentliches Pipe-Literal -> bereinigt
-        # auf reine Buchstaben (A-Za-z); rein additiv/verengend.
-        SensitiveType.EMAIL: _EMAIL,
         # Bugsweep 28 BUG-4 (PII-Leak): fuehrendes \b matcht VOR '+' nach Whitespace nie (non-word ->
         # non-word = keine Boundary) -> '+49'-Nummern wurden nie erkannt/geschwaerzt. (?<!\d) erfasst
         # zusaetzlich '+49' UND lockert die Boundary der 0/0049-Varianten (matcht jetzt auch z.B.
@@ -236,22 +314,19 @@ class RedactionDetector(LoggerMixin):
         """Erkennt Patterns via Regex."""
         matches = []
         
+        spans = [(SensitiveType.EMAIL, *span) for span in _mail_spans(text)]
         for type_, pattern in self._compiled_patterns.items():
-            for m in pattern.finditer(text):
-                start = m.start()
-                if type_ == SensitiveType.EMAIL:
-                    vorher = max(0, start - 200)
-                    if anfang := _ADRESSANFANG.search(text[vorher:start]):
-                        start = vorher + anfang.start(1)
-                matches.append(Match(
-                    text=text[start:m.end()],
-                    start=start,
-                    end=m.end(),
-                    type=type_,
-                    confidence=100.0,
-                    page=page
-                ))
-        
+            spans += [(type_, *m.span()) for m in pattern.finditer(text)]
+        for type_, start, end in spans:
+            matches.append(Match(
+                text=text[start:end],
+                start=start,
+                end=end,
+                type=type_,
+                confidence=100.0,
+                page=page
+            ))
+
         return matches
     
     def _detect_exact(self, text: str, page: int) -> List[Match]:
@@ -514,17 +589,19 @@ def has_unlinked_text(path: str) -> bool:
             return False
         offen, verknuepft = [doc.pdf_trailer(compressed=True)], set()
         while offen:
-            for xref in map(int, re.findall(r"(\d+) \d+ R\b", offen.pop())):
+            # ohne Zeichenketten, denn auch ein Titel kann „12 0 R“ lauten
+            for xref in map(int, re.findall(r"(\d+) \d+ R\b", _EBENENTEXT.sub("", offen.pop()))):
                 if xref not in verknuepft and 0 < xref < doc.xref_length():
                     verknuepft.add(xref)
                     offen.append(doc.xref_object(xref, compressed=True))
         return any(
-            _ZEIGT_TEXT.search(doc.xref_stream(xref) or b"")
+            _ZEIGT_TEXT.search(_KOMMENTAR.sub(lambda m: m[1] or b" ", doc.xref_stream(xref) or b""))
             for xref in range(1, doc.xref_length())
             if xref not in verknuepft and doc.xref_is_stream(xref)
         )
 
 
+_KOMMENTAR = re.compile(rb"(\((?:\\.|[^\\()])*\))|%[^\r\n]*", re.DOTALL)  # Zeichenketten bleiben
 _ZEIGT_TEXT = re.compile(rb"[)\]>]\s*(?:T[jJ]\b|['\"](?=\s|$))")
 
 
@@ -546,15 +623,16 @@ def _keep_annotation_layers(doc) -> None:
                 bild = next((wert for name, wert in _entries(bild) if name == _decoded(zustand)), "")
             if not re.fullmatch(r"\d+ \d+ R", bild.strip()):
                 continue
-            # Eigene Kopie, denn dieselbe Darstellung kann auch zu sichtbaren Kommentaren gehören.
-            alt, neu = int(bild.split()[0]), doc.get_new_xref()
-            _replace_object(doc, neu, [e for e in _entries(doc.xref_object(alt, compressed=True)) if e[0] in _FORM],
-                            doc.xref_stream_raw(alt))
-            innen, eigene = doc.xref_get_key(neu, "OC")
-            if innen == "xref":  # beide müssen eingeblendet sein
-                ebene = f"<</Type/OCMD/OCGs[{eigene} {ebene}]/P/AllOn>>"
-            doc.xref_set_key(neu, "OC", ebene)
-            doc.xref_set_key(xref, "AP", f"<</N {neu} 0 R>>")
+            # Eine Hülle um die Darstellung trägt die Ebene des Kommentars. So bleibt deren eigene Ebene
+            # erhalten, und sichtbare Kommentare mit derselben Darstellung ändern sich nicht.
+            innen, huelle = doc.get_new_xref(), doc.get_new_xref()
+            alt = int(bild.split()[0])
+            form = [e for e in _entries(doc.xref_object(alt, compressed=True)) if e[0] in _FORM]
+            _replace_object(doc, innen, [e for e in form if e[0] != "Matrix"], doc.xref_stream_raw(alt))
+            _replace_object(doc, huelle, [
+                ("Type", "/XObject"), ("Subtype", "/Form"), *(e for e in form if e[0] in {"BBox", "Matrix"}),
+                ("Resources", f"<</XObject<</Inhalt {innen} 0 R>>>>"), ("OC", ebene)], b"/Inhalt Do")
+            doc.xref_set_key(xref, "AP", f"<</N {huelle} 0 R>>")
 
 
 # Ersatztexte für Vorlesehilfen stehen in Objekten (/Alt, /ActualText) und in Markierungen
@@ -690,7 +768,8 @@ def _remove_hidden_content(doc) -> None:
                 _replace_object(doc, xref, _entries(neu))
             else:
                 doc.update_object(xref, neu)
-        if xref in seiteninhalte or doc.xref_is_xobject(xref):
+        if xref in seiteninhalte or doc.xref_is_xobject(xref) or (
+                doc.xref_is_stream(xref) and doc.xref_get_key(xref, "PatternType")[1] == "1"):
             inhalt = doc.xref_stream(xref) or b""
             neu = _MARKIERUNG.sub(lambda m: m[1] + (b" BMC" if m[2] == b"BDC" else b" MP"), inhalt)
             if neu != inhalt:

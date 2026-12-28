@@ -5,6 +5,7 @@
 import os
 import re
 import sys
+import time
 import unicodedata
 from pathlib import Path
 
@@ -15,7 +16,13 @@ fitz = pytest.importorskip("fitz")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core.batch_cli import batch_redact  # noqa: E402
-from core.redaction.detector import RedactionDetector, SensitiveType, _entries, has_unlinked_text  # noqa: E402
+from core.redaction.detector import (  # noqa: E402
+    RedactionDetector,
+    SensitiveType,
+    _entries,
+    _mail_spans,
+    has_unlinked_text,
+)
 
 NAME = "Erika Beispielfrau"
 
@@ -59,6 +66,13 @@ def _pdf(path, add=None):
     "erika\n.muster@beispiel.test",
     "erika.\nmuster@beispiel.test",
     "erika.muster@bei\u00ad \r\n spiel.test",
+    "eri\u00ad\nka@beispiel.test",
+    "Erika.\nMuster@beispiel.test",
+    "erika.muster@mail.\nBeispiel.test",
+    "erika.muster@beispiel.co\nm",
+    "ERIKA@BEISPIEL.\nTEST",
+    "erika@bei-\nspiel.\ntest",
+    "jörg.müller@bücher.test",
 ])
 def test_wrapped_address_is_found_completely(address):
     assert _emails(f"E-Mail: {address}, danke") == [address]
@@ -70,6 +84,9 @@ def test_wrapped_address_is_found_completely(address):
     ("Kontakt:\n", " \nweiter unten"),
     ("- Name\n", "\n- www.beispiel.test"),
     ("", ".\nDe"),
+    ("Kontakt.\n", ".\nund weiter"),
+    ("Rabatt 100%\n", "\nm"),
+    ("Kontakt\n-", "1"),
 ])
 def test_neighbouring_lines_are_not_taken(before, after):
     assert _emails(f"{before}erika@beispiel.test{after}") == ["erika@beispiel.test"]
@@ -84,6 +101,17 @@ def test_allowed_address_stays_allowed_when_wrapped():
     detector = RedactionDetector()
     detector.add_to_whitelist(["info@beispiel.test"])
     assert detector.detect("info@bei\nspiel.test") == []
+
+
+def test_wrapped_address_alone_on_its_lines():
+    assert _emails("erika.\nmuster@beispiel.test") == ["erika.\nmuster@beispiel.test"]
+
+
+@pytest.mark.parametrize("text", ["a-" * 50000, "a." * 50000 + "@", "@" + "a.1" * 30000, "a@" * 50000, " " * 50000 + "@"])
+def test_long_lines_do_not_slow_the_mail_search_down(text):
+    start = time.perf_counter()
+    assert list(_mail_spans(text)) == []
+    assert time.perf_counter() - start < 5  # quadratisch wären es Minuten
 
 
 def test_long_text_without_an_address_is_searched_quickly():
@@ -159,6 +187,29 @@ def test_comment_or_field_keeps_the_state_of_its_layer(tmp_path, create, visible
             samples = doc[0].get_pixmap(alpha=False).samples
             red.append(sum(r > 200 and g < 80 for r, g in zip(samples[::3], samples[1::3])))
     assert red[0] == red[1] and bool(red[0]) is visible
+
+
+@pytest.mark.parametrize("create", [_field, _checkbox, _comment])
+@pytest.mark.parametrize("outer", [True, False])
+@pytest.mark.parametrize("inner", [True, False])
+def test_hidden_stays_hidden_when_the_appearance_has_its_own_layer(tmp_path, create, outer, inner):
+    def add(doc, page):
+        xref = create(page)
+        doc.xref_set_key(xref, "OC", f"{doc.add_ocg('Notizen', on=outer)} 0 R")
+        layer = doc.add_ocg("Darstellung", on=inner)
+        for form in {int(n) for n in re.findall(r"(\d+) 0 R", doc.xref_get_key(xref, "AP")[1])}:
+            if not doc.xref_is_stream(form):
+                continue
+            doc.xref_set_key(form, "OC", f"{layer} 0 R")
+
+    source, target = _pdf(tmp_path / "in.pdf", add), tmp_path / "out.pdf"
+    assert batch_redact(source, target).success
+    with fitz.open(target) as doc:
+        samples = doc[0].get_pixmap(alpha=False).samples
+    red = any(r > 200 and g < 80 for r, g in zip(samples[::3], samples[1::3]))
+    assert red is (outer and inner)
+    assert batch_redact(source, target, terms=["Intern"]).success
+    assert "Intern" not in _everything(target)
 
 
 # -- eigene Einträge -------------------------------------------------------------------
@@ -257,6 +308,22 @@ def test_text_in_a_fill_pattern_disappears_and_its_drawing_stays(tmp_path, text)
         assert len(doc) == 1 and any(r > 200 and g < 80 for r, g in zip(samples[::3], samples[1::3]))
 
 
+def test_alternative_text_in_a_fill_pattern_disappears(tmp_path):
+    def add(doc, page):
+        pattern = doc.get_new_xref()
+        doc.update_object(pattern, "<</Type/Pattern/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 9 9]"
+                                   "/XStep 9/YStep 9/Resources<<>>>>")
+        doc.update_stream(pattern, f"/Span<</ActualText({NAME})>>BDC 1 0 0 rg 0 0 5 5 re f EMC".encode(), new=True)
+        resources = int(doc.xref_get_key(page.xref, "Resources")[1].split()[0])
+        doc.xref_set_key(resources, "Pattern", f"<</P0 {pattern} 0 R>>")
+        content = page.get_contents()[-1]
+        doc.update_stream(content, doc.xref_stream(content) + b"\n/Pattern cs /P0 scn 0 300 300 100 re f")
+
+    target = tmp_path / "out.pdf"
+    assert batch_redact(_pdf(tmp_path / "in.pdf", add), target, terms=[NAME]).success
+    assert NAME not in _everything(target)
+
+
 # -- früher geschwärzte Dateien --------------------------------------------------------
 
 
@@ -280,6 +347,23 @@ def test_leftover_text_is_reported_and_removed(tmp_path, old_redaction):
     result = batch_redact(old_redaction, target)
     assert result.success and "vor 1.0.2" in result.details["hinweis"]
     assert NAME not in _everything(target) and not has_unlinked_text(str(target))
+
+
+def test_title_with_an_object_number_does_not_hide_leftovers(old_redaction):
+    with fitz.open(old_redaction) as doc:
+        numbers = " ".join(f"{xref} 0 R" for xref in range(1, doc.xref_length()))
+        doc.set_metadata({"title": numbers})
+        doc.saveIncr()
+    assert has_unlinked_text(str(old_redaction))
+
+
+def test_comment_in_a_stream_is_no_text(tmp_path):
+    with fitz.open(_pdf(tmp_path / "quelle.pdf")) as doc:
+        loose = doc.get_new_xref()
+        doc.update_object(loose, "<<>>")
+        doc.update_stream(loose, b"0 0 5 5 re f % (nur Kommentar) Tj\n", new=True)
+        doc.save(tmp_path / "in.pdf")
+    assert not has_unlinked_text(str(tmp_path / "in.pdf"))
 
 
 def test_ordinary_file_is_not_reported(tmp_path):
