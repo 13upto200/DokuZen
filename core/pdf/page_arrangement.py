@@ -68,11 +68,24 @@ def duplicate(entries: List[PageEntry], rows: Iterable[int]) -> Tuple[List[PageE
     return result, list(range(position, position + len(chosen)))
 
 
-# Lesezeichen mit eigenem Ziel außerhalb der Seiten bleiben auch ohne Unterpunkte.
-_OWN_TARGET = {fitz.LINK_URI, fitz.LINK_LAUNCH, fitz.LINK_NAMED, fitz.LINK_GOTOR}
+def _bookmarks(doc: fitz.Document) -> Tuple[list, dict]:
+    """Lesezeichen und je Zeile die Aktion im Wortlaut der PDF, wenn sie nicht zu einer Seite dieser Datei führt.
+
+    Das sind Webadressen, andere Dateien und Befehle. PyMuPDF nennt bei anderen PDFs deren Seitenzahl.
+    """
+    toc, actions = doc.get_toc(simple=False), {}
+    for row, entry in enumerate(toc):
+        xref = entry[3]["xref"]
+        if doc.xref_get_key(xref, "A/S")[1] in ("null", "/GoTo"):
+            continue
+        kind, action = doc.xref_get_key(xref, "A")
+        if kind == "xref":
+            action = doc.xref_object(int(action.split()[0]), compressed=True)
+        actions[row], entry[2] = action, -1
+    return toc, actions
 
 
-def _remaining_bookmarks(toc: list, positions: dict) -> list:
+def _remaining_bookmarks(toc: list, positions: dict, actions: dict) -> list:
     """
     Lesezeichen für die neue Anordnung; `positions` ordnet Originalseiten der neuen Seitenzahl zu.
 
@@ -96,11 +109,11 @@ def _remaining_bookmarks(toc: list, positions: dict) -> list:
                 parent = parents[parent]
 
     gone, without_page = set(), set()  # mit einer Seite entfallen / ohne Seite, aber zu behalten
-    for row, (_level, _title, page, dest) in enumerate(toc):
+    for row, (_level, _title, page, _dest) in enumerate(toc):
         parent = parents[row]
         if parent in gone or (page >= 1 and row not in targets):
             gone.add(row)
-        elif page < 1 and (row not in parents or dest["kind"] in _OWN_TARGET):
+        elif page < 1 and (row not in parents or row in actions):
             while row is not None:
                 without_page.add(row)
                 row = parents[row]
@@ -113,6 +126,8 @@ def _remaining_bookmarks(toc: list, positions: dict) -> list:
             page = positions[target[2]]
             place = {key: target[3][key] for key in ("to", "zoom") if key in target[3]}
             dest = {**dest, **place, "kind": fitz.LINK_GOTO, "page": page - 1}
+        elif page < 1:  # set_toc() kann nicht jede Aktion schreiben, save_arranged() trägt sie ein
+            dest = {**dest, "kind": fitz.LINK_NONE, "action": actions.get(row)}
         if keep:
             result.append([level, title, page, dest])
     return result
@@ -127,7 +142,7 @@ def save_arranged(source_path: str, entries: List[PageEntry], target_path: str) 
     """
     doc = fitz.open(source_path)
     try:
-        toc = doc.get_toc(simple=False)
+        toc, actions = _bookmarks(doc)
         order = []
         used = set()
         for entry in entries:
@@ -142,9 +157,12 @@ def save_arranged(source_path: str, entries: List[PageEntry], target_path: str) 
         positions = {}
         for position, entry in enumerate(entries, 1):
             positions.setdefault(entry.source + 1, position)
-        bookmarks = _remaining_bookmarks(toc, positions)
-        if [entry[:3] for entry in bookmarks] != doc.get_toc():
+        bookmarks = _remaining_bookmarks(toc, positions, actions)
+        if [entry[:3] for entry in bookmarks] != [entry[:3] for entry in _bookmarks(doc)[0]]:
             doc.set_toc(bookmarks)
+            for old, new in zip(bookmarks, doc.get_toc(simple=False)):
+                if old[3].get("action"):
+                    doc.xref_set_key(new[3]["xref"], "A", old[3]["action"])
         for position, entry in enumerate(entries):
             if entry.rotation:
                 page = doc[position]

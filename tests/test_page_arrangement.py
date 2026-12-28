@@ -163,6 +163,36 @@ def test_web_bookmark_stays_when_the_page_below_it_goes(tmp_path, under_page):
     assert found[-1][3]["uri"] == "https://beispiel.test/"
 
 
+@pytest.mark.parametrize("action", [
+    "<</S/GoToR/F(andere.pdf)/D[1/XYZ 10 20 0]>>", "<</S/GoToR/F(andere.pdf)/D(kapitel)>>",
+    "<</S/Launch/F(plan.txt)>>", "<</S/Named/N/NextPage>>", "<</S/URI/URI(https://beispiel.test/#a)>>"])
+@pytest.mark.parametrize("indirect", [False, True])
+def test_other_bookmark_actions_are_kept_word_for_word(tmp_path, action, indirect):
+    source, target = str(tmp_path / "aktion.pdf"), str(tmp_path / "neu.pdf")
+    with fitz.open() as doc:
+        for _ in range(3):
+            doc.new_page()
+        doc.set_toc([[1, "S1", 1], [1, "Oben", -1], [2, "S2", 2], [1, "Blatt", -1]])
+        for _level, title, _page, dest in doc.get_toc(simple=False):
+            if title in ("Oben", "Blatt"):
+                value = action
+                if indirect:
+                    number = doc.get_new_xref()
+                    doc.update_object(number, action)
+                    value = f"{number} 0 R"
+                doc.xref_set_key(dest["xref"], "A", value)
+        doc.save(source)
+
+    def read(path):
+        with fitz.open(path) as doc:
+            toc, actions = pa._bookmarks(doc)
+            return [(entry[1], actions.get(row)) for row, entry in enumerate(toc)]
+
+    before = dict(read(source))
+    pa.save_arranged(source, [pa.PageEntry(0), pa.PageEntry(2)], target)
+    assert before["Oben"] and read(target) == [("S1", None), ("Oben", before["Oben"]), ("Blatt", before["Blatt"])]
+
+
 def _everything(path):
     with fitz.open(path) as doc:
         parts = [doc.xref_object(x) for x in range(1, doc.xref_length())]
