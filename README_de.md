@@ -175,9 +175,9 @@ sequenceDiagram
 - **Zusammenführen & Teilen**: Beliebig viele PDFs zusammenfügen oder an flexiblen Seitengrenzen auftrennen.
 - **Tesseract OCR Integration**: Scans und Rasterbilder in durchsuchbare PDFs mit präzisen Textkoordinaten umwandeln.
 - **Schwärzung**: Findet E-Mail-Adressen, Telefonnummern, IBANs und Datumsangaben per Muster sowie Ihre eigene Sperrliste und entfernt den markierten Text aus der PDF. [Bitte jedes Ergebnis selbst prüfen](#redaction-check).
-- **Signatur- & Stempel-Overlay**: Transparente PNG-Unterschriften und Prüfstempel auf Zielseiten einprägen.
+- **Signatur- & Stempel-Overlay**: Transparente PNG-Unterschriften in der Seitenansicht mit Maus oder Pfeiltasten platzieren, Prüfstempel über die Annotationen.
 - **Kennwortentfernung**: Entschlüsselung kennwortgeschützter PDFs über `pikepdf` mit Sitzungsschlüssel-Isolierung.
-- **Seitentransformationen**: Verlustfreies Drehen, Randbeschnitt und Neuanordnung von Dokumentseiten.
+- **Seitentransformationen**: Verlustfreies Drehen, Randbeschnitt und Umordnen von Seiten mit Maus oder Tastatur, mit Vorschau der neuen Reihenfolge.
 
 ### 🔄 Format-Konverter
 - **Word ↔ PDF ↔ Markdown ↔ Reiner Text**: Nahtlose bidirektionale Dokumenttransformationen.

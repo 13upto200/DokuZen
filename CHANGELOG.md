@@ -5,6 +5,19 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+### Added (2026-12-28, PDF-Seiten ordnen und Inhalte platzieren)
+- **Seitenansicht zum Platzieren:** Die Dialoge für Signatur und Annotationen zeigen die gewählte Seite. Ein Klick oder ein aufgezogener Rahmen bestimmt die Stelle, Pfeiltasten verschieben sie genau. Die Zahlenfelder bleiben und zeigen dieselbe Position.
+- **PDF-Seiten verwalten:** Seiten lassen sich mit der Maus, mit `Alt+Pfeil` oder über eine Zielposition verschieben. Jede Seite trägt ihre neue Nummer und die im Original, bevor gespeichert wird.
+
+### Fixed (2026-12-28, PDF-Seiten, Signatur und Annotationen)
+- **Reihenfolge:** Das Ziehen von Seiten änderte die gespeicherte Reihenfolge nicht.
+- **Gedrehte Seiten:** Signaturen und Annotationen landeten dort an falscher Stelle, die Signatur lag quer.
+- **Drehen:** Eine schon gedrehte Seite verlor beim erneuten Drehen ihre bisherige Drehung.
+- **Umgeordnete Dateien** behalten Lesezeichen, Titel, Formularfelder und Verschlüsselung. Kopien einer Seite lassen sich einzeln drehen und löschen. Scheitert das Speichern, bleibt die Anordnung im Dialog erhalten.
+- **Annotationen:** „Wellenlinie“ und Freihandlinien schlugen immer fehl. Unterstreichungen gefundener Wörter liegen auch bei quer laufendem Text an der Grundlinie. Ein nicht gefundener Suchtext wird gemeldet, statt eine Stelle nach den Zahlenfeldern zu markieren.
+- **„In neue Datei speichern“:** Der Dialog zeigt danach den Stand der neuen Datei. Eine schon vorhandene Datei wird nur nach Rückfrage ersetzt, bisher wurde sie still ergänzt.
+- **Signatur:** Steht auf der Seite ein Wort wie „Unterschrift“, fragt der Dialog nach. Bisher wurde ohne Signatur gespeichert. Ohne „Seitenverhältnis beibehalten“ füllt das Bild jetzt den Rahmen.
+
 ## [1.0.2] - 2026-12-23
 
 > **Bitte aus dem Original neu schwärzen / Please redact again from the original.**

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence, Tuple
 
+from core.pdf.page_geometry import displayed_to_page, unrotated
 from utils.logger import LoggerMixin
 
 try:
@@ -92,7 +93,8 @@ class SignatureOverlay(LoggerMixin):
     - PNG mit Alpha-Kanal (Transparenz) wird korrekt übertragen
     - JPG-Signaturen werden direkt eingebettet
     - Wählbare Zielseite (0-basiert)
-    - Position und Größe frei einstellbar (PDF-Punkte; 1 Punkt = 1/72 Zoll)
+    - Position und Größe frei einstellbar (PDF-Punkte; 1 Punkt = 1/72 Zoll),
+      bezogen auf die Seite, wie sie angezeigt wird
     - Optionale Beibehaltung des Seitenverhältnisses via Pillow
     - Fehlgeschlagene Lade-/Schreibvorgänge werden sauber zurückgemeldet
     """
@@ -173,8 +175,13 @@ class SignatureOverlay(LoggerMixin):
                 actual_y + actual_height,
             )
 
-            # Bild als Overlay einfügen (über dem PDF-Inhalt)
-            page.insert_image(rect, filename=str(sig_path), overlay=True)
+            # Bild als Overlay einfügen (über dem PDF-Inhalt), aufrecht zur angezeigten Seite
+            target = displayed_to_page(page, rect)
+            with unrotated(page) as rotation:
+                page.insert_image(
+                    target, filename=str(sig_path), overlay=True,
+                    rotate=rotation, keep_proportion=keep_aspect,
+                )
 
             src = Path(pdf_path).resolve()
             dst = Path(output_path).resolve()
@@ -373,6 +380,10 @@ class SignatureOverlay(LoggerMixin):
     # ------------------------------------------------------------------
     # Hilfsmethoden
     # ------------------------------------------------------------------
+
+    def fitted_size(self, image_path: str, max_width: float, max_height: float) -> Tuple[float, float]:
+        """Größe, in der das Bild bei beibehaltenem Seitenverhältnis erscheint."""
+        return self._adjusted_size(image_path, max_width, max_height)
 
     def _adjusted_size(
         self,

@@ -19,8 +19,9 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView,
     QRadioButton, QButtonGroup, QTextEdit, QAbstractItemView
 )
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRectF, Qt, Signal
 
+from gui.widgets.pdf_page_view import PdfPageView
 from utils.logger import LoggerMixin
 from translator import tr
 from core.pdf.annotations import (
@@ -34,6 +35,9 @@ from core.pdf.annotations import (
 
 if PYMUPDF_AVAILABLE:
     import fitz
+
+
+MAX_COORDINATE = 14400  # größte Seitenlänge, die PDF ohne Maßstab erlaubt
 
 
 class PDFAnnotationDialog(QDialog, LoggerMixin):
@@ -80,6 +84,7 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
         self._page_width = 595.0
         self._page_height = 842.0
         self._loaded_annotations: List[Annotation] = []
+        self._created_output: Optional[Tuple[str, str]] = None  # (Quelle, von uns angelegte Kopie)
 
         self._setup_ui()
 
@@ -96,10 +101,19 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
     def _setup_ui(self):
         """Erstellt die Benutzeroberfläche und Barrierefreiheits-Attribute."""
         self.setWindowTitle(tr("PDF-Annotationen verwalten"))
-        self.setMinimumSize(740, 700)
-        self.resize(800, 760)
+        self.setMinimumSize(1080, 700)
+        self.resize(1280, 780)
 
-        main_layout = QVBoxLayout(self)
+        columns = QHBoxLayout(self)
+        main_layout = QVBoxLayout()
+        columns.addLayout(main_layout, 3)
+        preview = QVBoxLayout()
+        columns.addLayout(preview, 2)
+        self._page_view = PdfPageView()
+        preview.addWidget(self._page_view)
+        self._placement_label = QLabel()
+        self._placement_label.setWordWrap(True)
+        preview.addWidget(self._placement_label)
         main_layout.setSpacing(10)
 
         # Nicht-Verfügbarkeits-Warnung wenn fitz fehlt
@@ -288,10 +302,10 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
 
         marker_coord_row = QHBoxLayout()
         self._marker_x = QDoubleSpinBox()
-        self._marker_x.setRange(0, 2000)
+        self._marker_x.setRange(0, MAX_COORDINATE)
         self._marker_x.setValue(72.0)
         self._marker_y = QDoubleSpinBox()
-        self._marker_y.setRange(0, 2000)
+        self._marker_y.setRange(0, MAX_COORDINATE)
         self._marker_y.setValue(100.0)
         self._marker_w = QDoubleSpinBox()
         self._marker_w.setRange(1, 2000)
@@ -324,10 +338,10 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
 
         note_pos_row = QHBoxLayout()
         self._note_x = QDoubleSpinBox()
-        self._note_x.setRange(0, 2000)
+        self._note_x.setRange(0, MAX_COORDINATE)
         self._note_x.setValue(72.0)
         self._note_y = QDoubleSpinBox()
-        self._note_y.setRange(0, 2000)
+        self._note_y.setRange(0, MAX_COORDINATE)
         self._note_y.setValue(72.0)
         note_pos_row.addWidget(QLabel("X:"))
         note_pos_row.addWidget(self._note_x)
@@ -357,10 +371,10 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
 
         ft_pos_row = QHBoxLayout()
         self._ft_x = QDoubleSpinBox()
-        self._ft_x.setRange(0, 2000)
+        self._ft_x.setRange(0, MAX_COORDINATE)
         self._ft_x.setValue(72.0)
         self._ft_y = QDoubleSpinBox()
-        self._ft_y.setRange(0, 2000)
+        self._ft_y.setRange(0, MAX_COORDINATE)
         self._ft_y.setValue(150.0)
         self._ft_w = QDoubleSpinBox()
         self._ft_w.setRange(20, 2000)
@@ -428,10 +442,10 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
 
         stamp_coord_row = QHBoxLayout()
         self._stamp_x = QDoubleSpinBox()
-        self._stamp_x.setRange(0, 2000)
+        self._stamp_x.setRange(0, MAX_COORDINATE)
         self._stamp_x.setValue(380.0)
         self._stamp_y = QDoubleSpinBox()
-        self._stamp_y.setRange(0, 2000)
+        self._stamp_y.setRange(0, MAX_COORDINATE)
         self._stamp_y.setValue(40.0)
         self._stamp_w = QDoubleSpinBox()
         self._stamp_w.setRange(20, 1000)
@@ -466,10 +480,10 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
 
         shape_coord_row = QHBoxLayout()
         self._shape_x = QDoubleSpinBox()
-        self._shape_x.setRange(0, 2000)
+        self._shape_x.setRange(0, MAX_COORDINATE)
         self._shape_x.setValue(72.0)
         self._shape_y = QDoubleSpinBox()
-        self._shape_y.setRange(0, 2000)
+        self._shape_y.setRange(0, MAX_COORDINATE)
         self._shape_y.setValue(200.0)
         self._shape_w = QDoubleSpinBox()
         self._shape_w.setRange(1, 2000)
@@ -537,6 +551,77 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
         bottom_row.addWidget(self._btn_close)
         main_layout.addLayout(bottom_row)
 
+        # --- Seitenansicht: Felder und Rahmen halten sich gegenseitig aktuell ---
+        self._position_fields = [
+            (self._marker_x, self._marker_y, self._marker_w, self._marker_h),
+            (self._note_x, self._note_y),
+            (self._ft_x, self._ft_y, self._ft_w, self._ft_h),
+            (self._stamp_x, self._stamp_y, self._stamp_w, self._stamp_h),
+            (self._shape_x, self._shape_y, self._shape_w, self._shape_h),
+        ]
+        for fields in self._position_fields:
+            for spin in fields:
+                spin.valueChanged.connect(self._refresh_placement)
+        self._tab_widget.currentChanged.connect(self._refresh_placement)
+        self._combo_shape_type.currentIndexChanged.connect(self._refresh_placement)
+        self._marker_search_text.textChanged.connect(self._refresh_placement)
+        self._output_path.textChanged.connect(self._on_output_path_changed)
+        self._page_view.placed.connect(self._on_placed)
+        self._page_view.page_step.connect(self._page_spin.stepBy)
+        self._refresh_placement()
+
+    # ------------------------------------------------------------------
+    # Platzieren in der Seitenansicht
+    # ------------------------------------------------------------------
+
+    def _current_file(self) -> str:
+        """Datei, deren Stand angezeigt wird: die neue Datei, sobald dieser Dialog sie angelegt hat."""
+        source = self._input_path.text().strip()
+        output = self._output_path.text().strip()
+        if self._radio_new_file.isChecked() and self._created_output == (source, output) and Path(output).is_file():
+            return output
+        return source
+
+    def _show_page(self):
+        """Zeichnet die aktuelle Seite samt vorhandenen Annotationen neu."""
+        path = self._current_file()
+        if self._current_doc_pages > 0 and Path(path).is_file():
+            self._page_view.show_page(path, self._page_spin.value() - 1)
+        else:
+            self._page_view.clear()
+        self._refresh_placement()
+
+    def _refresh_placement(self):
+        """Zeigt die im aktuellen Reiter eingestellte Stelle in der Seitenansicht."""
+        tab = self._tab_widget.currentIndex()
+        values = [spin.value() for spin in self._position_fields[tab]]
+        shape = PdfPageView.FRAME
+        if tab == 0 and self._marker_search_text.text().strip():
+            self._page_view.set_frame(None)
+            self._placement_label.setText(tr("Alle Treffer des Suchtextes auf dieser Seite werden markiert."))
+            return
+        if len(values) == 2:
+            shape, values = PdfPageView.POINT, values + [0.0, 0.0]
+        elif tab == 4:
+            shape = {"line": PdfPageView.LINE, "circle": PdfPageView.ELLIPSE}.get(
+                self._combo_shape_type.currentData(), PdfPageView.FRAME)
+        self._page_view.set_frame(QRectF(*values), shape)
+        if self._page_view.frame_is_on_page():
+            self._placement_label.setText(tr("Stelle auf der Seite anklicken oder Rahmen aufziehen."))
+        else:
+            self._placement_label.setText(tr("Achtung: Der Rahmen liegt teilweise außerhalb der Seite."))
+
+    def _on_placed(self, frame: QRectF):
+        """Übernimmt die in der Seitenansicht gewählte Stelle in die Zahlenfelder."""
+        tab = self._tab_widget.currentIndex()
+        if tab == 3:
+            self._combo_stamp_pos.setCurrentIndex(self.STAMP_POSITIONS.index("Benutzerdefiniert"))
+        for spin, value in zip(self._position_fields[tab], (frame.x(), frame.y(), frame.width(), frame.height())):
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.blockSignals(False)
+        self._refresh_placement()
+
     # ------------------------------------------------------------------
     # Dokument-Laden & Aktualisierung
     # ------------------------------------------------------------------
@@ -570,12 +655,19 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
             self._loaded_annotations.clear()
             self._refresh_annotations_table()
             self._update_controls_state()
+            self._show_page()
 
     def _on_output_mode_changed(self):
         """Aktiviert/Deaktiviert Eingabefelder für neues Ausgabedokument."""
         is_new_file = self._radio_new_file.isChecked()
         self._output_path.setEnabled(is_new_file)
         self._btn_browse_output.setEnabled(is_new_file)
+        self._load_annotations()
+
+    def _on_output_path_changed(self):
+        """Zeigt wieder die Quelle, sobald eine andere Ausgabedatei gemeint ist."""
+        if self._created_output is not None:
+            self._load_annotations()
 
     def _load_document(self):
         """Liest Metadaten und vorhandene Annotationen aus."""
@@ -604,7 +696,9 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
     def _on_page_changed(self):
         """Aktualisiert Seiteninformationen und Tabelle."""
         self._update_page_info()
+        self._on_stamp_pos_preset_changed()
         self._refresh_annotations_table()
+        self._show_page()
 
     def _update_page_info(self):
         """Aktualisiert das Seiten-Info-Label."""
@@ -648,8 +742,18 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
         if not dst:
             QMessageBox.warning(self, tr("Fehlender Pfad"), tr("Bitte Ausgabepfad angeben."))
             return None
-        if not Path(dst).exists():
-            shutil.copy2(src, dst)
+        if Path(dst).exists() and Path(dst).resolve() == Path(src).resolve():
+            return src
+        if self._created_output != (src, dst) or not Path(dst).exists():
+            # Eine vorhandene Datei gehört nicht zu diesem Dokument und darf nicht still ergänzt werden.
+            if Path(dst).exists() and QMessageBox.question(
+                self, tr("Datei überschreiben?"),
+                tr("Die Ausgabedatei gibt es schon. Soll sie ersetzt werden?") + f"\n{dst}",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            ) != QMessageBox.StandardButton.Yes:
+                return None
+            shutil.copyfile(src, dst)
+            self._created_output = (src, dst)
         return dst
 
     # ------------------------------------------------------------------
@@ -658,13 +762,14 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
 
     def _load_annotations(self):
         """Liest alle Annotationen aus dem Quelldokument aus."""
-        src = self._input_path.text().strip()
+        src = self._current_file()
         if not src or not Path(src).is_file() or not PYMUPDF_AVAILABLE:
             self._loaded_annotations = []
         else:
             self._loaded_annotations = self._annotator.get_annotations(src)
 
         self._refresh_annotations_table()
+        self._show_page()
 
     def _refresh_annotations_table(self):
         """Aktualisiert die Tabellenansicht der vorhandenen Annotationen."""
@@ -816,16 +921,19 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
             search_text = self._marker_search_text.text().strip()
             comment = self._marker_comment.text().strip()
 
-            rects: List[Tuple[float, float, float, float]] = []
+            rects: list = []
             if search_text and PYMUPDF_AVAILABLE:
                 try:
                     doc = fitz.open(target)
                     page = doc[page_idx]
-                    found = page.search_for(search_text)
+                    rects = [quad * page.rotation_matrix for quad in page.search_for(search_text, quads=True)]
                     doc.close()
-                    rects = [tuple(r) for r in found]
                 except Exception as e:
                     self.logger.error(f"Suchfehler: {e}")
+                if not rects:
+                    QMessageBox.information(
+                        self, tr("Hinweis"), tr("Der Suchtext kommt auf dieser Seite nicht vor."))
+                    return
 
             if not rects:
                 x = self._marker_x.value()

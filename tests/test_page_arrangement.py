@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Seiten umsortieren, drehen, löschen und duplizieren (T-20261203-337267054)."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+fitz = pytest.importorskip("pymupdf")
+
+from core.pdf import page_arrangement as pa  # noqa: E402
+
+
+@pytest.fixture
+def pdf(tmp_path):
+    doc = fitz.open()
+    for i in range(4):
+        doc.new_page().insert_text((72, 72), f"SEITE{i + 1}")
+    doc[1].set_rotation(90)
+    doc[1].add_text_annot((100, 100), "Notiz")
+    for number in (1, 2):
+        field = fitz.Widget()
+        field.field_name, field.field_value = f"feld{number}", f"WERT{number + 1}"
+        field.field_type, field.rect = fitz.PDF_WIDGET_TYPE_TEXT, fitz.Rect(100, 200, 300, 220)
+        doc[number].add_widget(field)
+    doc.set_toc([[1, "A", 1], [1, "B", 2], [1, "C", 3], [1, "D", 4]])
+    doc.set_metadata({"title": "Titel"})
+    path = tmp_path / "quelle.pdf"
+    doc.save(path)
+    doc.close()
+    return str(path)
+
+
+def _pages(path):
+    with fitz.open(path) as doc:
+        return [(page.get_text().split()[0], page.rotation) for page in doc]
+
+
+def _order(entries):
+    return [entry.source for entry in entries]
+
+
+@pytest.mark.parametrize(
+    ("rows", "target", "order", "selection"),
+    [
+        ([0], 3, [1, 2, 0, 3], [2]),
+        ([3], 0, [3, 0, 1, 2], [0]),
+        ([0, 2], 4, [1, 3, 0, 2], [2, 3]),
+        ([1, 2], 2, [0, 1, 2, 3], [1, 2]),
+        ([0, 3], 2, [1, 0, 3, 2], [1, 2]),
+    ],
+)
+def test_move(rows, target, order, selection):
+    entries, selected = pa.move(pa.original_order(4), rows, target)
+    assert (_order(entries), selected) == (order, selection)
+
+
+def test_saved_file_has_the_new_order_and_keeps_the_rest(pdf, tmp_path):
+    entries, _ = pa.move(pa.original_order(4), [3], 0)
+    out = str(tmp_path / "neu.pdf")
+    pa.save_arranged(pdf, entries, out)
+    assert _pages(out) == [("SEITE4", 0), ("SEITE1", 0), ("SEITE2", 90), ("SEITE3", 0)]
+    with fitz.open(out) as doc:
+        assert [(title, page) for _level, title, page in doc.get_toc()] == [("A", 2), ("B", 3), ("C", 4), ("D", 1)]
+        assert doc.metadata["title"] == "Titel"
+        assert [annot.info["content"] for annot in doc[2].annots()] == ["Notiz"]
+        assert [field.field_value for field in doc[2].widgets()] == ["WERT2"]
+
+
+def test_rotation_is_added_and_a_copy_is_independent(pdf, tmp_path):
+    entries, copies = pa.duplicate(pa.original_order(4), [1])
+    assert copies == [2]
+    entries = pa.rotate(entries, copies, 90)
+    entries = pa.rotate(entries, [0], -90)
+    out = str(tmp_path / "neu.pdf")
+    pa.save_arranged(pdf, entries, out)
+    assert _pages(out)[:4] == [("SEITE1", 270), ("SEITE2", 90), ("SEITE2", 180), ("SEITE3", 0)]
+
+
+def test_deleting_a_copy_keeps_the_original(pdf):
+    entries, copies = pa.duplicate(pa.original_order(4), [1])
+    assert _order(pa.remove(entries, copies)) == [0, 1, 2, 3]
+
+
+def _everything(path):
+    with fitz.open(path) as doc:
+        parts = [doc.xref_object(x) for x in range(1, doc.xref_length())]
+        parts += [doc.xref_stream(x).decode("latin-1") for x in range(1, doc.xref_length()) if doc.xref_is_stream(x)]
+    return "\n".join(parts)
+
+
+def test_deleted_page_leaves_nothing_behind(pdf, tmp_path):
+    before = _everything(pdf)
+    assert "WERT3" in before
+    out = str(tmp_path / "neu.pdf")
+    pa.save_arranged(pdf, pa.remove(pa.original_order(4), [2]), out)
+    after = _everything(out)
+    assert "WERT3" not in after and "feld2" not in after and "WERT2" in after
+    assert "SEITE3" not in "".join(text for text, _rotation in _pages(out))
+
+
+def test_extract_uses_the_visible_order_and_rotation(pdf, tmp_path):
+    out = str(tmp_path / "teil.pdf")
+    pa.extract_pages(pdf, [pa.PageEntry(3), pa.PageEntry(1, 90)], out)
+    assert _pages(out) == [("SEITE4", 0), ("SEITE2", 180)]
+    with fitz.open(out) as doc:
+        assert not doc.metadata["title"] and doc.get_toc() == []
+
+
+def test_password_protection_is_kept(pdf, tmp_path):
+    locked, out = str(tmp_path / "zu.pdf"), str(tmp_path / "neu.pdf")
+    with fitz.open(pdf) as doc:
+        doc.save(locked, encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="besitzer", user_pw="")
+    pa.save_arranged(locked, pa.move(pa.original_order(4), [0], 4)[0], out)
+    with fitz.open(out) as doc:
+        assert doc.metadata["encryption"] and doc[3].get_text().startswith("SEITE1")

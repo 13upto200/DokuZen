@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+DokuZen Pro - Seitenanordnung
+=============================
+Reihenfolge, Drehung, Löschen und Duplizieren von PDF-Seiten als einfache Liste,
+unabhängig von der Oberfläche.
+"""
+
+from dataclasses import dataclass, replace
+from typing import Iterable, List, Tuple
+
+try:
+    import pymupdf as fitz
+except ImportError:
+    try:
+        import fitz  # PyMuPDF legacy import name
+    except ImportError:
+        fitz = None
+
+
+@dataclass(frozen=True)
+class PageEntry:
+    """Eine Seite im Ergebnis: Index im Original und zusätzliche Drehung."""
+
+    source: int
+    rotation: int = 0
+
+
+def original_order(page_count: int) -> List[PageEntry]:
+    return [PageEntry(i) for i in range(page_count)]
+
+
+def move(entries: List[PageEntry], rows: Iterable[int], target: int) -> Tuple[List[PageEntry], List[int]]:
+    """
+    Verschiebt die Zeilen `rows` vor die Zeile `target` (`len(entries)` = ans Ende).
+
+    Returns:
+        Neue Liste und die neuen Zeilen der verschobenen Seiten.
+    """
+    chosen = sorted(set(rows))
+    rest = [entry for row, entry in enumerate(entries) if row not in chosen]
+    position = target - sum(row < target for row in chosen)
+    result = rest[:position] + [entries[row] for row in chosen] + rest[position:]
+    return result, list(range(position, position + len(chosen)))
+
+
+def rotate(entries: List[PageEntry], rows: Iterable[int], angle: int) -> List[PageEntry]:
+    chosen = set(rows)
+    return [
+        replace(entry, rotation=(entry.rotation + angle) % 360) if row in chosen else entry
+        for row, entry in enumerate(entries)
+    ]
+
+
+def remove(entries: List[PageEntry], rows: Iterable[int]) -> List[PageEntry]:
+    chosen = set(rows)
+    return [entry for row, entry in enumerate(entries) if row not in chosen]
+
+
+def duplicate(entries: List[PageEntry], rows: Iterable[int]) -> Tuple[List[PageEntry], List[int]]:
+    """Fügt Kopien hinter der letzten gewählten Zeile ein; liefert auch deren Zeilen."""
+    chosen = sorted(set(rows))
+    if not chosen:
+        return list(entries), []
+    position = chosen[-1] + 1
+    result = entries[:position] + [entries[row] for row in chosen] + entries[position:]
+    return result, list(range(position, position + len(chosen)))
+
+
+def save_arranged(source_path: str, entries: List[PageEntry], target_path: str) -> None:
+    """
+    Schreibt das Dokument mit der neuen Anordnung.
+
+    Lesezeichen, Metadaten, Formularfelder und Verschlüsselung bleiben erhalten.
+    `target_path` darf nicht die Quelldatei sein.
+    """
+    doc = fitz.open(source_path)
+    try:
+        order = []
+        used = set()
+        for entry in entries:
+            number = entry.source
+            if number in used:  # eine eigene Kopie, sonst teilen sich beide die Drehung
+                doc.fullcopy_page(number)
+                number = doc.page_count - 1
+            used.add(entry.source)
+            order.append(number)
+        doc.select(order)
+        for position, entry in enumerate(entries):
+            if entry.rotation:
+                page = doc[position]
+                page.set_rotation((page.rotation + entry.rotation) % 360)
+        # garbage: gelöschte Seiten sollen nicht in der Datei zurückbleiben
+        doc.save(target_path, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_KEEP)
+    finally:
+        doc.close()
+
+
+def extract_pages(source_path: str, entries: List[PageEntry], target_path: str) -> None:
+    """Schreibt nur die genannten Seiten in ein neues Dokument ohne Angaben des Originals."""
+    source = fitz.open(source_path)
+    target = fitz.open()
+    try:
+        for entry in entries:
+            target.insert_pdf(source, from_page=entry.source, to_page=entry.source)
+            if entry.rotation:
+                page = target[-1]
+                page.set_rotation((page.rotation + entry.rotation) % 360)
+        target.save(target_path, garbage=3, deflate=True)
+    finally:
+        target.close()
+        source.close()
