@@ -175,9 +175,9 @@ sequenceDiagram
 - **Merge & Split**: Combine multiple PDF streams or split at specific page boundaries and ranges.
 - **Tesseract OCR Integration**: Generate searchable PDFs and extract textual layers with bounding-box precision.
 - **Redaction**: Finds e-mail addresses, phone numbers, IBANs and dates by pattern, plus your own block list, and removes the marked text from the PDF. [Check every result yourself](#redaction-check).
-- **Signature & Stamp Overlay**: Stamp transparent PNG signatures or metadata badges onto target pages.
+- **Signature & Stamp Overlay**: Place transparent PNG signatures in the page view with the mouse or arrow keys, and stamps through the annotations.
 - **Password Removal**: Decrypt password-protected files via `pikepdf` with session key guards.
-- **Page Transformations**: Non-destructive and destructive rotation, margin cropping, and page reordering.
+- **Page Transformations**: Non-destructive and destructive rotation, margin cropping, and reordering pages by mouse or keyboard with a preview of the new order.
 
 ### 🔄 Multi-Format Converter
 - **Word ↔ PDF ↔ Markdown ↔ Plain Text**: Seamless bidirectional document format transitions.

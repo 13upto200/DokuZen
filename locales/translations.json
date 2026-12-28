@@ -4382,5 +4382,189 @@
     "zh": "从PDF中移除密码保护或权限限制。\n生成的PDF文件未加密且可自由访问。",
     "ja": "PDFからパスワード保護または権限制限を解除します。\n生成されるPDFファイルは暗号化されておらず、自由に利用できます。",
     "ru": "Снимает защиту паролем или ограничения разрешений с PDF.\nПолученный PDF-файл не зашифрован и общедоступен."
+  },
+  "PDF-Seiten in neuer Reihenfolge": {
+    "de": "PDF-Seiten in neuer Reihenfolge",
+    "en": "PDF pages in their new order",
+    "es": "Páginas del PDF en el nuevo orden",
+    "zh": "按新顺序排列的 PDF 页面",
+    "ja": "新しい順序の PDF ページ",
+    "ru": "Страницы PDF в новом порядке"
+  },
+  "An Position verschieben...": {
+    "de": "An Position verschieben...",
+    "en": "Move to position...",
+    "es": "Mover a la posición...",
+    "zh": "移动到位置...",
+    "ja": "指定位置へ移動...",
+    "ru": "Переместить на позицию..."
+  },
+  "Neue Seitennummer:": {
+    "de": "Neue Seitennummer:",
+    "en": "New page number:",
+    "es": "Nuevo número de página:",
+    "zh": "新页码：",
+    "ja": "新しいページ番号：",
+    "ru": "Новый номер страницы:"
+  },
+  "Nach vorn": {
+    "de": "Nach vorn",
+    "en": "Move forward",
+    "es": "Adelantar",
+    "zh": "前移",
+    "ja": "前へ移動",
+    "ru": "Ближе к началу"
+  },
+  "Nach hinten": {
+    "de": "Nach hinten",
+    "en": "Move back",
+    "es": "Atrasar",
+    "zh": "后移",
+    "ja": "後ろへ移動",
+    "ru": "Ближе к концу"
+  },
+  "Bitte eine andere Datei als das Original wählen.": {
+    "de": "Bitte eine andere Datei als das Original wählen.",
+    "en": "Please choose a file other than the original.",
+    "es": "Elija un archivo distinto del original.",
+    "zh": "请选择原文件以外的文件。",
+    "ja": "元のファイルとは別のファイルを選択してください。",
+    "ru": "Выберите файл, отличный от исходного."
+  },
+  "Kennwort erforderlich": {
+    "de": "Kennwort erforderlich",
+    "en": "Password required",
+    "es": "Se requiere contraseña",
+    "zh": "需要密码",
+    "ja": "パスワードが必要です",
+    "ru": "Требуется пароль"
+  },
+  "Diese PDF ist mit einem Kennwort geschützt. Bitte zuerst eine Fassung ohne Kennwort speichern.": {
+    "de": "Diese PDF ist mit einem Kennwort geschützt. Bitte zuerst eine Fassung ohne Kennwort speichern.",
+    "en": "This PDF is password-protected. Please save a version without a password first.",
+    "es": "Este PDF está protegido con contraseña. Guarde primero una versión sin contraseña.",
+    "zh": "此 PDF 受密码保护。请先保存一个无密码的版本。",
+    "ja": "この PDF はパスワードで保護されています。先にパスワードなしの版を保存してください。",
+    "ru": "Этот PDF защищён паролем. Сначала сохраните версию без пароля."
+  },
+  "Seite": {
+    "de": "Seite",
+    "en": "Page",
+    "es": "Página",
+    "zh": "页",
+    "ja": "ページ",
+    "ru": "Страница"
+  },
+  "Original": {
+    "de": "Original",
+    "en": "Original",
+    "es": "Original",
+    "zh": "原页",
+    "ja": "元のページ",
+    "ru": "Исходная"
+  },
+  "Signatur bereits vorhanden?": {
+    "de": "Signatur bereits vorhanden?",
+    "en": "Signature already present?",
+    "es": "¿Ya hay una firma?",
+    "zh": "已有签名？",
+    "ja": "署名が既にありますか？",
+    "ru": "Подпись уже есть?"
+  },
+  "Signatur trotzdem einfügen?": {
+    "de": "Signatur trotzdem einfügen?",
+    "en": "Insert the signature anyway?",
+    "es": "¿Insertar la firma de todos modos?",
+    "zh": "仍要插入签名吗？",
+    "ja": "それでも署名を挿入しますか？",
+    "ru": "Всё равно вставить подпись?"
+  },
+  "Achtung: Der Rahmen liegt teilweise außerhalb der Seite.": {
+    "de": "Achtung: Der Rahmen liegt teilweise außerhalb der Seite.",
+    "en": "Caution: part of the frame lies outside the page.",
+    "es": "Atención: el marco queda en parte fuera de la página.",
+    "zh": "注意：框的一部分位于页面之外。",
+    "ja": "注意：枠の一部がページの外にあります。",
+    "ru": "Внимание: рамка частично выходит за пределы страницы."
+  },
+  "Auf der Zielseite steht „{term}“. Vielleicht ist sie schon unterschrieben.": {
+    "de": "Auf der Zielseite steht „{term}“. Vielleicht ist sie schon unterschrieben.",
+    "en": "The target page contains “{term}”. It may already be signed.",
+    "es": "La página de destino contiene «{term}». Es posible que ya esté firmada.",
+    "zh": "目标页面包含“{term}”，可能已经签名。",
+    "ja": "対象ページに「{term}」があります。既に署名済みの可能性があります。",
+    "ru": "На целевой странице есть «{term}». Возможно, она уже подписана."
+  },
+  "Alle Treffer des Suchtextes auf dieser Seite werden markiert.": {
+    "de": "Alle Treffer des Suchtextes auf dieser Seite werden markiert.",
+    "en": "All matches of the search text on this page will be marked.",
+    "es": "Se marcarán todas las coincidencias del texto en esta página.",
+    "zh": "将标记此页面上搜索文本的所有匹配项。",
+    "ja": "このページ内の検索テキストの一致箇所をすべてマークします。",
+    "ru": "Будут отмечены все совпадения искомого текста на этой странице."
+  },
+  "Stelle auf der Seite anklicken oder Rahmen aufziehen.": {
+    "de": "Stelle auf der Seite anklicken oder Rahmen aufziehen.",
+    "en": "Click a spot on the page or draw a frame.",
+    "es": "Haga clic en un punto de la página o dibuje un marco.",
+    "zh": "点击页面上的位置或拖出一个框。",
+    "ja": "ページ上の位置をクリックするか、枠を描いてください。",
+    "ru": "Щёлкните место на странице или растяните рамку."
+  },
+  "Datei überschreiben?": {
+    "de": "Datei überschreiben?",
+    "en": "Overwrite file?",
+    "es": "¿Sobrescribir el archivo?",
+    "zh": "覆盖文件？",
+    "ja": "ファイルを上書きしますか？",
+    "ru": "Перезаписать файл?"
+  },
+  "Der Suchtext kommt auf dieser Seite nicht vor.": {
+    "de": "Der Suchtext kommt auf dieser Seite nicht vor.",
+    "en": "The search text does not occur on this page.",
+    "es": "El texto buscado no aparece en esta página.",
+    "zh": "此页面上没有该搜索文本。",
+    "ja": "検索テキストはこのページにありません。",
+    "ru": "Искомого текста нет на этой странице."
+  },
+  "Die Ausgabedatei gibt es schon. Soll sie ersetzt werden?": {
+    "de": "Die Ausgabedatei gibt es schon. Soll sie ersetzt werden?",
+    "en": "The output file already exists. Replace it?",
+    "es": "El archivo de salida ya existe. ¿Reemplazarlo?",
+    "zh": "输出文件已存在。要替换吗？",
+    "ja": "出力ファイルは既に存在します。置き換えますか？",
+    "ru": "Выходной файл уже существует. Заменить его?"
+  },
+  "Seitenansicht": {
+    "de": "Seitenansicht",
+    "en": "Page view",
+    "es": "Vista de página",
+    "zh": "页面视图",
+    "ja": "ページ表示",
+    "ru": "Просмотр страницы"
+  },
+  "Klicken setzt den Rahmen an diese Stelle, Ziehen verschiebt ihn oder zieht einen neuen auf. Pfeiltasten verschieben ihn, mit Umschalt in größeren Schritten.": {
+    "de": "Klicken setzt den Rahmen an diese Stelle, Ziehen verschiebt ihn oder zieht einen neuen auf. Pfeiltasten verschieben ihn, mit Umschalt in größeren Schritten.",
+    "en": "Click to put the frame there, drag to move it or to draw a new one. Arrow keys move it, with Shift in larger steps.",
+    "es": "Haga clic para colocar el marco, arrastre para moverlo o dibujar uno nuevo. Las flechas lo mueven; con Mayús, en pasos mayores.",
+    "zh": "单击可将框放在该处，拖动可移动框或绘制新框。方向键移动框，按住 Shift 可加大步幅。",
+    "ja": "クリックするとその位置に枠を置き、ドラッグで移動または新しい枠を描きます。矢印キーで移動し、Shift キーで大きく動かします。",
+    "ru": "Щелчок ставит рамку в это место, перетаскивание перемещает её или рисует новую. Стрелки сдвигают рамку, с Shift — более крупными шагами."
+  },
+  "Keine Seite zum Anzeigen": {
+    "de": "Keine Seite zum Anzeigen",
+    "en": "No page to show",
+    "es": "No hay ninguna página para mostrar",
+    "zh": "没有可显示的页面",
+    "ja": "表示するページがありません",
+    "ru": "Нет страницы для показа"
+  },
+  "Die PDF wurde inzwischen außerhalb dieses Fensters geändert. Bitte erneut öffnen und die Seiten neu anordnen.": {
+    "de": "Die PDF wurde inzwischen außerhalb dieses Fensters geändert. Bitte erneut öffnen und die Seiten neu anordnen.",
+    "en": "The PDF has been changed outside this window in the meantime. Please open it again and rearrange the pages.",
+    "es": "Entretanto, el PDF se ha modificado fuera de esta ventana. Ábralo de nuevo y vuelva a ordenar las páginas.",
+    "zh": "该 PDF 已在此窗口之外被修改。请重新打开并重新排列页面。",
+    "ja": "この PDF はこのウィンドウの外で変更されました。もう一度開いて、ページを並べ直してください。",
+    "ru": "PDF-файл тем временем был изменён вне этого окна. Откройте его снова и заново расположите страницы."
   }
 }
