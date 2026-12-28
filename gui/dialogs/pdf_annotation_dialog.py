@@ -906,34 +906,34 @@ class PDFAnnotationDialog(QDialog, LoggerMixin):
 
     def _add_current_annotation(self):
         """Fügt die im aktuellen Tab konfigurierte Annotation hinzu."""
-        target = self._get_target_file()
-        if not target:
-            return
-
         page_idx = self._page_spin.value() - 1
         current_tab = self._tab_widget.currentIndex()
         success = False
+
+        # Vor _get_target_file() suchen: Das ersetzt eine vorhandene Ausgabedatei.
+        rects: list = []
+        search_text = self._marker_search_text.text().strip() if current_tab == 0 else ""
+        source = self._current_file()
+        if search_text and PYMUPDF_AVAILABLE and Path(source).is_file():
+            try:
+                with fitz.open(source) as doc:
+                    page = doc[page_idx]
+                    rects = [quad * page.rotation_matrix for quad in page.search_for(search_text, quads=True)]
+            except Exception as e:
+                self.logger.error(f"Suchfehler: {e}")
+            if not rects:
+                QMessageBox.information(self, tr("Hinweis"), tr("Der Suchtext kommt auf dieser Seite nicht vor."))
+                return
+
+        target = self._get_target_file()
+        if not target:
+            return
 
         if current_tab == 0:
             # Text-Marker
             mtype = self._combo_marker_type.currentData()
             color = self.COLOR_PRESETS.get(self._combo_marker_color.currentData(), AnnotationColor.yellow())
-            search_text = self._marker_search_text.text().strip()
             comment = self._marker_comment.text().strip()
-
-            rects: list = []
-            if search_text and PYMUPDF_AVAILABLE:
-                try:
-                    doc = fitz.open(target)
-                    page = doc[page_idx]
-                    rects = [quad * page.rotation_matrix for quad in page.search_for(search_text, quads=True)]
-                    doc.close()
-                except Exception as e:
-                    self.logger.error(f"Suchfehler: {e}")
-                if not rects:
-                    QMessageBox.information(
-                        self, tr("Hinweis"), tr("Der Suchtext kommt auf dieser Seite nicht vor."))
-                    return
 
             if not rects:
                 x = self._marker_x.value()

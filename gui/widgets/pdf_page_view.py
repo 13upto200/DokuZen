@@ -101,7 +101,9 @@ class PdfPageView(QWidget):
         """False, wenn ein Teil des Rahmens außerhalb der Seite läge."""
         if self._frame is None or self._page_image is None:
             return True
-        return QRectF(0, 0, *self._page_size).adjusted(-0.5, -0.5, 0.5, 0.5).contains(self._frame)
+        # Ecken einzeln: QRectF.contains() verneint einen Rahmen ohne Breite und Höhe, etwa eine Notiz.
+        page = QRectF(0, 0, *self._page_size).adjusted(-0.5, -0.5, 0.5, 0.5)
+        return page.contains(self._frame.topLeft()) and page.contains(self._frame.bottomRight())
 
     # -- Umrechnung ----------------------------------------------------
 

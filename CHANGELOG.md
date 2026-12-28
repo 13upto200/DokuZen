@@ -13,7 +13,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **Reihenfolge:** Das Ziehen von Seiten änderte die gespeicherte Reihenfolge nicht.
 - **Gedrehte Seiten:** Signaturen und Annotationen landeten dort an falscher Stelle, die Signatur lag quer.
 - **Drehen:** Eine schon gedrehte Seite verlor beim erneuten Drehen ihre bisherige Drehung.
-- **Umgeordnete Dateien** behalten Lesezeichen, Titel, Formularfelder und Verschlüsselung. Kopien einer Seite lassen sich einzeln drehen und löschen. Scheitert das Speichern, bleibt die Anordnung im Dialog erhalten.
+- **Umgeordnete Dateien** behalten Lesezeichen, Titel, Formularfelder und Verschlüsselung. Kopien einer Seite lassen sich einzeln drehen und löschen. Scheitert das Speichern, bleibt die Anordnung im Dialog erhalten. Wurde die PDF inzwischen anderswo geändert, bricht das Speichern mit einem Hinweis ab.
 - **Annotationen:** „Wellenlinie“ und Freihandlinien schlugen immer fehl. Unterstreichungen gefundener Wörter liegen auch bei quer laufendem Text an der Grundlinie. Ein nicht gefundener Suchtext wird gemeldet, statt eine Stelle nach den Zahlenfeldern zu markieren.
 - **„In neue Datei speichern“:** Der Dialog zeigt danach den Stand der neuen Datei. Eine schon vorhandene Datei wird nur nach Rückfrage ersetzt, bisher wurde sie still ergänzt.
 - **Signatur:** Steht auf der Seite ein Wort wie „Unterschrift“, fragt der Dialog nach. Bisher wurde ohne Signatur gespeichert. Ohne „Seitenverhältnis beibehalten“ füllt das Bild jetzt den Rahmen.

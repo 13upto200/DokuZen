@@ -131,6 +131,7 @@ class PDFPagesDialog(QDialog, LoggerMixin):
         super().__init__(parent)
 
         self._pdf_path: Optional[str] = None
+        self._loaded_state: Optional[tuple] = None
         self._doc = None
         self._entries: List[PageEntry] = []  # Aktuelle Anordnung
         self._thumbnails: Dict[int, QPixmap] = {}  # Original-Index -> Vorschaubild
@@ -269,6 +270,7 @@ class PDFPagesDialog(QDialog, LoggerMixin):
             return
 
         try:
+            state = self._file_state(path)
             doc = fitz.open(path)
             if doc.needs_pass:
                 doc.close()
@@ -282,6 +284,7 @@ class PDFPagesDialog(QDialog, LoggerMixin):
 
             self._doc = doc
             self._pdf_path = path
+            self._loaded_state = state
             self._pdf_label.setText(Path(path).name)
 
             # Reset
@@ -476,6 +479,7 @@ class PDFPagesDialog(QDialog, LoggerMixin):
             return
 
         try:
+            self._require_unchanged()
             page_arrangement.extract_pages(self._pdf_path, [self._entries[row] for row in rows], path)
 
             QMessageBox.information(
@@ -485,6 +489,18 @@ class PDFPagesDialog(QDialog, LoggerMixin):
 
         except Exception as e:
             QMessageBox.critical(self, "Fehler", str(e))
+
+    @staticmethod
+    def _file_state(path: str) -> tuple:
+        stat = Path(path).stat()
+        return stat.st_mtime_ns, stat.st_size
+
+    def _require_unchanged(self):
+        """Die Anordnung gilt nur für die Seiten, die beim Öffnen in der Datei standen."""
+        if self._file_state(self._pdf_path) != self._loaded_state:
+            raise ValueError(tr(
+                "Die PDF wurde inzwischen außerhalb dieses Fensters geändert. "
+                "Bitte erneut öffnen und die Seiten neu anordnen."))
 
     def _is_source(self, path: str) -> bool:
         return bool(self._pdf_path) and Path(path).resolve() == Path(self._pdf_path).resolve()
@@ -563,6 +579,7 @@ class PDFPagesDialog(QDialog, LoggerMixin):
         tmp = Path(str(path) + ".tmp")
         same = self._is_source(path)
         try:
+            self._require_unchanged()
             page_arrangement.save_arranged(self._pdf_path, self._entries, str(tmp))
 
             # Bei In-Place-Save das offene Quell-Dokument schließen (gibt das File-Handle frei),

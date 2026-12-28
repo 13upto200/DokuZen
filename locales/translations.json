@@ -4558,5 +4558,13 @@
     "zh": "没有可显示的页面",
     "ja": "表示するページがありません",
     "ru": "Нет страницы для показа"
+  },
+  "Die PDF wurde inzwischen außerhalb dieses Fensters geändert. Bitte erneut öffnen und die Seiten neu anordnen.": {
+    "de": "Die PDF wurde inzwischen außerhalb dieses Fensters geändert. Bitte erneut öffnen und die Seiten neu anordnen.",
+    "en": "The PDF has been changed outside this window in the meantime. Please open it again and rearrange the pages.",
+    "es": "Entretanto, el PDF se ha modificado fuera de esta ventana. Ábralo de nuevo y vuelva a ordenar las páginas.",
+    "zh": "该 PDF 已在此窗口之外被修改。请重新打开并重新排列页面。",
+    "ja": "この PDF はこのウィンドウの外で変更されました。もう一度開いて、ページを並べ直してください。",
+    "ru": "PDF-файл тем временем был изменён вне этого окна. Откройте его снова и заново расположите страницы."
   }
 }

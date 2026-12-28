@@ -235,6 +235,14 @@ def test_note_is_placed_by_a_click(annotating, pdf):
     assert _close((xs.min(), ys.min()), (500, 200))
 
 
+def test_note_on_the_page_gives_no_warning(annotating):
+    annotating._tab_widget.setCurrentIndex(1)
+    _click(annotating._page_view, (400, 300))
+    assert annotating._page_view.frame_is_on_page()
+    annotating._note_x.setValue(annotating._note_x.maximum())
+    assert not annotating._page_view.frame_is_on_page()
+
+
 def test_search_text_hides_the_frame(annotating):
     annotating._marker_search_text.setText("SEITE2")
     assert annotating._page_view.frame() is None
@@ -247,6 +255,16 @@ def test_missing_search_text_adds_nothing(annotating, pdf, boxes):
     annotating._add_current_annotation()
     assert annotating._annotator.get_annotations(pdf) == []
     assert [kind for kind, _ in boxes] == ["information"]
+
+
+def test_missing_search_text_keeps_an_existing_output(annotating, tmp_path, boxes):
+    target = tmp_path / "vorhanden.pdf"
+    target.write_bytes(b"fremd")
+    annotating._radio_new_file.setChecked(True)
+    annotating._output_path.setText(str(target))
+    annotating._marker_search_text.setText("gibt es nicht")
+    annotating._add_current_annotation()
+    assert target.read_bytes() == b"fremd" and [kind for kind, _ in boxes] == ["information"]
 
 
 def test_new_file_is_shown_after_it_was_created(annotating, pdf, tmp_path):

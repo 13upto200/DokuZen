@@ -68,6 +68,45 @@ def duplicate(entries: List[PageEntry], rows: Iterable[int]) -> Tuple[List[PageE
     return result, list(range(position, position + len(chosen)))
 
 
+def _remaining_bookmarks(toc: list, positions: dict) -> list:
+    """
+    Lesezeichen für die neue Anordnung; `positions` ordnet Originalseiten der neuen Seitenzahl zu.
+
+    Fehlt die Seite eines übergeordneten Lesezeichens, führt es zum ersten erhaltenen Unterpunkt.
+    """
+    parents, path = [], []
+    for level, *_ in toc:
+        path = path[:level - 1]
+        parents.append(path[-1] if path else None)
+        path.append(len(parents) - 1)
+
+    targets = {}  # Eintrag -> Eintrag, dessen Seite er öffnet
+    for row, entry in enumerate(toc):
+        if entry[2] in positions:
+            targets[row] = row
+            parent = parents[row]
+            while parent is not None:
+                if toc[parent][2] not in positions:
+                    targets.setdefault(parent, row)
+                parent = parents[parent]
+
+    result, kept = [], set()
+    for row, (level, title, page, dest) in enumerate(toc):
+        if page < 1:  # Webadresse oder reine Überschrift
+            keep = row in targets or (row not in parents and (parents[row] is None or parents[row] in kept))
+        else:
+            keep = row in targets
+            if keep:
+                target = toc[targets[row]]
+                page = positions[target[2]]
+                place = {key: target[3][key] for key in ("to", "zoom") if key in target[3]}
+                dest = {**dest, **place, "kind": fitz.LINK_GOTO, "page": page - 1}
+        if keep:
+            kept.add(row)
+            result.append([level, title, page, dest])
+    return result
+
+
 def save_arranged(source_path: str, entries: List[PageEntry], target_path: str) -> None:
     """
     Schreibt das Dokument mit der neuen Anordnung.
@@ -77,6 +116,7 @@ def save_arranged(source_path: str, entries: List[PageEntry], target_path: str) 
     """
     doc = fitz.open(source_path)
     try:
+        toc = doc.get_toc(simple=False)
         order = []
         used = set()
         for entry in entries:
@@ -87,6 +127,13 @@ def save_arranged(source_path: str, entries: List[PageEntry], target_path: str) 
             used.add(entry.source)
             order.append(number)
         doc.select(order)
+        # select() entfernt mit einem Lesezeichen auch alle Unterpunkte, selbst wenn deren Seiten bleiben.
+        positions = {}
+        for position, entry in enumerate(entries, 1):
+            positions.setdefault(entry.source + 1, position)
+        bookmarks = _remaining_bookmarks(toc, positions)
+        if [entry[:3] for entry in bookmarks] != doc.get_toc():
+            doc.set_toc(bookmarks)
         for position, entry in enumerate(entries):
             if entry.rotation:
                 page = doc[position]

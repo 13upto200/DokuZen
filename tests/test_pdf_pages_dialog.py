@@ -181,3 +181,23 @@ def test_locked_pdf_is_explained(dialog, pdf, tmp_path, boxes):
         doc.save(locked, encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="a", user_pw="b")
     dialog._load_pdf(str(locked))
     assert "Kennwort" in boxes[-1][1] and dialog._pdf_path == pdf and len(dialog._entries) == 4
+
+
+def test_arrangement_is_not_applied_to_a_changed_file(dialog, pdf, tmp_path, monkeypatch, boxes):
+    _select(dialog, 0)
+    dialog._delete_selected()
+    with fitz.open() as other:
+        other.new_page().insert_text((72, 72), "ANDERS")
+        Path(pdf).write_bytes(other.tobytes())
+    changed, target = Path(pdf).read_bytes(), tmp_path / "neu.pdf"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(target), ""))
+    del boxes[:]
+    dialog._save()
+    dialog._save_as()
+    _select(dialog, 0)
+    dialog._extract_selected()
+    assert [kind for kind, text in boxes if "geändert" in text] == ["critical"] * 3
+    assert Path(pdf).read_bytes() == changed and not target.exists()
+    dialog._load_pdf(pdf)
+    dialog._save_as()
+    assert _pages(target) == [("ANDERS", 0)]

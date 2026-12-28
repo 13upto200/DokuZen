@@ -84,6 +84,40 @@ def test_deleting_a_copy_keeps_the_original(pdf):
     assert _order(pa.remove(entries, copies)) == [0, 1, 2, 3]
 
 
+@pytest.fixture
+def chapters(tmp_path):
+    path = tmp_path / "kapitel.pdf"
+    with fitz.open() as doc:
+        for _ in range(5):
+            doc.new_page()
+        place = {"kind": fitz.LINK_GOTO, "page": 2, "to": fitz.Point(50, 200), "zoom": 1.5, "bold": True}
+        doc.set_toc([[1, "K1", 1], [2, "U1", 3, place], [3, "UU", 4],
+                     [2, "Netz", -1, {"kind": fitz.LINK_URI, "uri": "https://beispiel.test"}],
+                     [1, "K2", 2], [2, "U2", 2], [1, "K3", 5]])
+        doc.save(path)
+    return str(path)
+
+
+@pytest.mark.parametrize(("pages", "toc"), [
+    # K1 führt jetzt zum ersten erhaltenen Unterpunkt
+    ([4, 2, 3, 1], [[1, "K1", 2], [2, "U1", 2], [3, "UU", 3], [2, "Netz", -1], [1, "K2", 4], [2, "U2", 4], [1, "K3", 1]]),
+    ([3, 4], [[1, "K1", 1], [2, "U1", 1], [3, "UU", 1], [2, "Netz", -1], [1, "K3", 2]]),
+    ([4], [[1, "K3", 1]]),
+    ([1, 0, 1, 2, 3, 4], [[1, "K1", 2], [2, "U1", 4], [3, "UU", 5], [2, "Netz", -1], [1, "K2", 1], [2, "U2", 1],
+                          [1, "K3", 6]]),
+])
+def test_bookmarks_of_remaining_pages_stay(chapters, tmp_path, pages, toc):
+    target = str(tmp_path / "neu.pdf")
+    pa.save_arranged(chapters, [pa.PageEntry(page) for page in pages], target)
+    with fitz.open(target) as doc:
+        assert doc.get_toc() == toc
+        for _level, title, _page, dest in doc.get_toc(simple=False):
+            if title == "U1" and 2 in pages:
+                assert dest["to"] == fitz.Point(50, 200) and dest["zoom"] == 1.5 and dest["bold"]
+            if title == "Netz":
+                assert dest["uri"] == "https://beispiel.test"
+
+
 def _everything(path):
     with fitz.open(path) as doc:
         parts = [doc.xref_object(x) for x in range(1, doc.xref_length())]
