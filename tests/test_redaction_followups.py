@@ -73,8 +73,10 @@ def _pdf(path, add=None):
     "ERIKA@BEISPIEL.\nTEST",
     "erika@beispiel.co.\nuk",
     "erika@beispiel.co.\nin",
+    "erika@beispiel.com.\nau",
     "erika@mail.beispiel.\ninfo",
     "erika@mail.beispiel.\nde",
+    "erika@mail.abteilung.\nbeispiel.test",
     "erika@bei-\nspiel.\ntest",
     "jörg.müller@bücher.test",
 ])
@@ -101,6 +103,22 @@ def test_sentence_after_an_address_stays(domain):
     for word in ("bitte anrufen", "an die Redaktion", "in Berlin", "online bestellen", "www.beispiel.test",
                  "shop.beispiel.test"):
         assert _emails(f"Mail an info@{domain}.\n{word}") == [f"info@{domain}"]
+
+
+@pytest.mark.parametrize("after", ["portal.beispiel.test/kontakt", "portal.beispiel.test:8080", "beispiel.test/a"])
+@pytest.mark.parametrize("domain", ["beispiel.xyz", "beispiel.unbekannt", "beispiel.test"])
+def test_web_address_below_a_mail_address_stays(domain, after):
+    assert _emails(f"Mail an info@{domain}.\n{after}") == [f"info@{domain}"]
+
+
+def test_colon_after_a_wrapped_address_is_only_punctuation():
+    assert _emails("erika@mail.abteilung.\nbeispiel.test: Danke") == ["erika@mail.abteilung.\nbeispiel.test"]
+
+
+@pytest.mark.parametrize("address", ["info@beispiel.com.\nau", "info@beispiel.de.\nshop", "info@beispiel.unbe\nkannt"])
+def test_brackets_mark_the_whole_address(address):
+    assert _emails(f"Kontakt <{address}> ab Montag") == [address]
+    assert _emails("Kontakt <info@beispiel.com.\nau pair>") == ["info@beispiel.com"]
 
 
 @pytest.mark.parametrize("second", ["m@beispiel.test", "max.muster@beispiel.test", "m_1@bei-\nspiel.test"])

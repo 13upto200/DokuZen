@@ -66,10 +66,12 @@ _TRENNBARE_ENDUNGEN = {"com", "net", "org", "info", "biz", "online", "shop", "em
 _ENDUNGEN = _TRENNBARE_ENDUNGEN | {"de", "at", "ch", "eu", "li", "lu", "fr", "it", "nl", "be", "uk", "us", "io", "test"}
 
 # Ebenso nach jeder Endung aus zwei Buchstaben (Länder) und nach diesen.
-_NEUE_ENDUNGEN = {"app", "dev", "cloud", "digital", "tech", "store", "care", "team", "koeln", "jetzt"}
+_NEUE_ENDUNGEN = {"app", "dev", "cloud", "digital", "tech", "store", "care", "team", "koeln", "jetzt", "xyz"}
 _NACH_CO = {"uk", "jp", "nz", "za", "kr", "il", "at", "in"}  # .co.uk, .ac.at
+_NACH_COM = {"au", "br", "tr", "mx", "cn", "sg", "ar", "pl", "ua"}  # .com.au, .net.br
 # Diese setzen die Domain nach einem Punkt nur fort, wenn sie allein stehen; „in Berlin“ beginnt einen Satz.
 _AUCH_WOERTER = {"in", "info", "online", "shop", "email", "berlin", "bayern", "hamburg"}
+_PFAD_ODER_PORT = re.compile(r"/|:\d")
 _STEHT_ALLEIN = re.compile(r"[ \t]*(?:[\r\n,;)>\]]|\Z)")
 
 
@@ -116,6 +118,7 @@ def _starts_address(text: str, vorher: int, erstes: int) -> bool:
 
 
 def _domain_end(text: str, pos: int) -> Optional[int]:
+    in_klammern = "<" in text[max(0, pos - 200):pos].rpartition(">")[2]
     if umbruch := _UMBRUCH_NACH.match(text, pos):
         pos = umbruch.end()
     ende = _DOMAINTEIL.match(text, pos).end()
@@ -125,7 +128,11 @@ def _domain_end(text: str, pos: int) -> Optional[int]:
         if umbruch is None or _WEITERE_ADRESSE.match(text, umbruch.end()):
             break
         pos, ende = umbruch.end(), _DOMAINTEIL.match(text, umbruch.end()).end()
-        if not (umbruch[0][0] in "\u00AD\u2010" or _continues(domain, text[pos:ende], _STEHT_ALLEIN.match(text, ende) is not None)):
+        teil = text[pos:ende]
+        if domain.endswith(".") and _MIT_ENDUNG.search(domain) and _MIT_ENDUNG.search(teil) and _PFAD_ODER_PORT.match(text, ende):
+            break  # darunter steht eine Webadresse
+        if not (umbruch[0][0] in "\u00AD\u2010" or (in_klammern and teil and text[ende:ende + 1] == ">")
+                or _continues(domain, teil, _STEHT_ALLEIN.match(text, ende) is not None)):
             break
         domain += text[pos:ende]
         stellen += range(pos, ende)
@@ -144,7 +151,8 @@ def _continues(domain: str, teil: str, allein: bool) -> bool:
         wort = teil.rstrip(".")
         passt = wort not in _AUCH_WOERTER or allein
         if fertig and (len(endung) == 2 or endung in _ENDUNGEN | _NEUE_ENDUNGEN):
-            return endung in {"co", "ac"} and wort in _NACH_CO and passt
+            return ((endung in {"co", "ac"} and wort in _NACH_CO and passt)
+                    or (endung in {"com", "net", "org"} and wort in _NACH_COM and allein))
         if fertig:  # sonst ist es der Punkt am Satzende
             return klein and not teil.startswith("www.") and (mit_endung or (wort in _ENDUNGEN and passt))
         return klein or mit_endung or teil.isupper()
