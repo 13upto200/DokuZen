@@ -12,10 +12,12 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 - **Ausgeblendete Ebenen:** Ein Kommentar oder Formularfeld auf einer ausgeblendeten Ebene wurde in der geschwärzten Kopie sichtbar. Er bleibt jetzt ausgeblendet, auch wenn seine Darstellung eine eigene Ebene hat.
 - **Füllmuster:** Text in Füllmustern entfällt, weil ihn die Suche nicht prüfen kann. Die Zeichnung des Musters bleibt, ihr Alternativtext entfällt.
 - **Weiche Masken:** Text in einer weichen Maske blieb auslesbar, obwohl die Stelle geschwärzt aussah. Er entfällt jetzt immer, auch ohne Treffer. Zeigt eine Seite Schrift nur durch eine solche Maske, fehlt diese Schrift in der geschwärzten Kopie.
+- **Gezeichnete Schriften (Type 3):** Malt ein einziges Zeichen ein ganzes Wort, blieb dieses Wort auslesbar. Es entfällt jetzt immer, auch ohne Treffer. Zeichen, die nur einen Buchstaben malen, bleiben.
 - **Eigene Einträge** an Bildern, Schriften und im Seitenbaum entfallen, ebenso solche mit Schrägstrich im Namen.
 
 ### Fixed (2026-12-28, Schwärzung in PDFs)
 - Eigene Einträge mit Leerzeichen im Namen brachen die Schwärzung ab. Scheitert sie, nennt die Meldung jetzt den Grund.
+- Ein Titel oder eine andere Angabe, die wie ein Verweis auf eine weiche Maske aussah, brach die Schwärzung ebenfalls ab.
 - Ein Bild mit Alternativtext konnte in der geschwärzten Kopie fehlen.
 
 ### Added (2026-12-28, PDF-Seiten ordnen und Inhalte platzieren)
