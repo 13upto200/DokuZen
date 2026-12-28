@@ -9,6 +9,7 @@ Erkennt sensible Daten für Schwärzung.
 import os
 import re
 import tempfile
+import unicodedata
 from typing import List, Set, Dict, Optional, Tuple
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,39 @@ class Match:
     rects: Optional[List[Tuple[float, float, float, float]]] = None
 
 
+# Adressen brechen am Zeilenende um, meist an einem Satzzeichen. Fehlt vor dem Umbruch noch die
+# Endung, geht die Domain auch mitten im Wort weiter. Nach einem Punkt beginnt groß ein neuer Satz.
+_UMBRUCH = r"[\u00AD\u2010]?[ \t]*\r?\n[ \t]*"
+_ADRESSZEICHEN = r"[A-Za-z0-9._%+-]"
+_EMAIL = (
+    rf"\b(?:{_ADRESSZEICHEN}*(?:(?<=[_%+-]){_UMBRUCH}|(?<=[A-Za-z0-9]){_UMBRUCH}(?=[._%+-])))?"
+    rf"{_ADRESSZEICHEN}+(?:{_UMBRUCH})?@(?:{_UMBRUCH})?(?:[A-Za-z0-9-]+{_UMBRUCH})?"
+    rf"[A-Za-z0-9.-]+(?:(?<=[.-]){_UMBRUCH}(?-i:[a-z0-9])[A-Za-z0-9.-]*)?"
+    rf"(?:{_UMBRUCH})?\.(?:[A-Za-z]{{2,}}|[A-Za-z]?{_UMBRUCH}(?-i:[a-z]+))\b"
+)
+# „max.“ vor dem Umbruch sieht aus wie ein Satzende. Zur Adresse zählt es nur, wo eine beginnen
+# kann: allein am Zeilenanfang oder nach einem Zeichen wie dem Doppelpunkt.
+_ADRESSANFANG = re.compile(rf"(?:^|[\n:;,<(\[|])[ \t]*(\b{_ADRESSZEICHEN}+\.){_UMBRUCH}\Z")
+
+
+def _composed(text: str) -> Tuple[str, List[int]]:
+    """Text mit zusammengesetzten Umlauten und je Zeichen die Stelle im ursprünglichen Text."""
+    zeichen, stellen, start = [], [], 0
+    while start < len(text):
+        ende = start + 1
+        while ende < len(text) and unicodedata.combining(text[ende]):
+            ende += 1
+        teil = unicodedata.normalize("NFC", text[start:ende])
+        zeichen.append(teil)
+        stellen += [start] * len(teil)
+        start = ende
+    return "".join(zeichen), [*stellen, len(text)]
+
+
+def _term(word: str) -> str:
+    return unicodedata.normalize("NFC", word.strip()).lower()
+
+
 class RedactionDetector(LoggerMixin):
     """
     Erkennt sensible Daten in Text.
@@ -63,7 +97,7 @@ class RedactionDetector(LoggerMixin):
     PATTERNS = {
         # Bugsweep 28 BUG-5: in der TLD-Zeichenklasse stand ein versehentliches Pipe-Literal -> bereinigt
         # auf reine Buchstaben (A-Za-z); rein additiv/verengend.
-        SensitiveType.EMAIL: r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b',
+        SensitiveType.EMAIL: _EMAIL,
         # Bugsweep 28 BUG-4 (PII-Leak): fuehrendes \b matcht VOR '+' nach Whitespace nie (non-word ->
         # non-word = keine Boundary) -> '+49'-Nummern wurden nie erkannt/geschwaerzt. (?<!\d) erfasst
         # zusaetzlich '+49' UND lockert die Boundary der 0/0049-Varianten (matcht jetzt auch z.B.
@@ -104,7 +138,7 @@ class RedactionDetector(LoggerMixin):
         """
         try:
             with open(path, "r", encoding="utf-8") as f:
-                words = {line.strip().lower() for line in f if line.strip()}
+                words = {_term(line) for line in f if line.strip()}
             self._blacklist.update(words)
             self.logger.info(f"Blacklist geladen: {len(words)} Wörter aus {path}")
             return len(words)
@@ -116,7 +150,7 @@ class RedactionDetector(LoggerMixin):
         """Lädt Whitelist aus Datei."""
         try:
             with open(path, "r", encoding="utf-8") as f:
-                words = {line.strip().lower() for line in f if line.strip()}
+                words = {_term(line) for line in f if line.strip()}
             self._whitelist.update(words)
             self.logger.info(f"Whitelist geladen: {len(words)} Wörter")
             return len(words)
@@ -126,11 +160,11 @@ class RedactionDetector(LoggerMixin):
     
     def add_to_blacklist(self, words: List[str]):
         """Fügt Wörter zur Blacklist hinzu."""
-        self._blacklist.update(w.lower() for w in words)
+        self._blacklist.update(map(_term, words))
     
     def add_to_whitelist(self, words: List[str]):
         """Fügt Wörter zur Whitelist hinzu."""
-        self._whitelist.update(w.lower() for w in words)
+        self._whitelist.update(map(_term, words))
     
     def clear_blacklist(self):
         """Leert die Blacklist."""
@@ -160,6 +194,10 @@ class RedactionDetector(LoggerMixin):
             Liste von Match-Objekten
         """
         matches: List[Match] = []
+        original, stellen = text, None
+        if not unicodedata.is_normalized("NFC", text):
+            # „ü“ kann als „u“ mit eigenem Trema im Text stehen und wäre sonst ein anderes Wort.
+            text, stellen = _composed(text)
         
         if use_patterns:
             matches.extend(self._detect_patterns(text, page))
@@ -177,6 +215,14 @@ class RedactionDetector(LoggerMixin):
         # Duplikate entfernen (basierend auf Position)
         matches = self._deduplicate(matches)
         
+        if stellen is not None:
+            for m in matches:
+                while m.end < len(text) and stellen[m.end] == stellen[m.end - 1]:
+                    m.end += 1
+                m.start, m.end = stellen[m.start], stellen[m.end]
+                m.text = original[m.start:m.end]
+            text = original
+
         # Falls char_rects übergeben wurden, präzise Rechtecke für jeden Match berechnen
         if char_rects and len(char_rects) == len(text):
             for m in matches:
@@ -192,9 +238,14 @@ class RedactionDetector(LoggerMixin):
         
         for type_, pattern in self._compiled_patterns.items():
             for m in pattern.finditer(text):
+                start = m.start()
+                if type_ == SensitiveType.EMAIL:
+                    vorher = max(0, start - 200)
+                    if anfang := _ADRESSANFANG.search(text[vorher:start]):
+                        start = vorher + anfang.start(1)
                 matches.append(Match(
-                    text=m.group(),
-                    start=m.start(),
+                    text=text[start:m.end()],
+                    start=start,
                     end=m.end(),
                     type=type_,
                     confidence=100.0,
@@ -270,9 +321,16 @@ class RedactionDetector(LoggerMixin):
         
         return [
             m for m in matches
-            if m.text.lower() not in self._whitelist
+            if self._as_term(m) not in self._whitelist
         ]
     
+    @staticmethod
+    def _as_term(match: Match) -> str:
+        """Treffer ohne Zeilenumbruch, wie er in einer Wortliste steht."""
+        if match.type == SensitiveType.EMAIL:
+            return re.sub(_UMBRUCH, "", match.text).lower()
+        return " ".join(match.text.split()).lower()
+
     def _deduplicate(self, matches: List[Match]) -> List[Match]:
         """Entfernt Treffer, die vollständig in einem anderen liegen.
 
@@ -303,6 +361,7 @@ class RedactionApplier(LoggerMixin):
         # last_redaction_stats["missed"] prüfen, ob wirklich alle Treffer
         # geschwaerzt wurden, bevor sie Erfolg melden.
         self.last_redaction_stats: Dict[str, int] = {"total": 0, "redacted": 0, "missed": 0}
+        self.last_error = ""  # Grund, falls redact_pdf() False liefert
         try:
             import fitz
             self._fitz = fitz
@@ -329,8 +388,10 @@ class RedactionApplier(LoggerMixin):
             Aufruf `last_redaction_stats["missed"]` auswerten.
         """
         self.last_redaction_stats = {"total": len(matches), "redacted": 0, "missed": 0}
+        self.last_error = ""
 
         if not self._available:
+            self.last_error = "PyMuPDF ist nicht verfügbar."
             return False
 
         doc = None
@@ -399,6 +460,7 @@ class RedactionApplier(LoggerMixin):
             return True
 
         except Exception as e:
+            self.last_error = str(e)
             self.logger.error(f"Schwaerzungsfehler: {e}")
             return False
         finally:
@@ -421,6 +483,7 @@ def open_for_redaction(path: str):
 
     doc = fitz.open(path)
     try:
+        _keep_annotation_layers(doc)
         doc.bake()
         art, ebenen = doc.xref_get_key(doc.pdf_catalog(), "OCProperties")
         # Übernommene Seiten können Ebenen mitbringen, die in keiner Ebenenverwaltung stehen.
@@ -436,6 +499,62 @@ def open_for_redaction(path: str):
         doc.close()
         raise
     return doc
+
+
+def has_unlinked_text(path: str) -> bool:
+    """Prüft, ob Seitentext in Objekten steht, die zu keiner Seite mehr gehören.
+
+    So bleibt geschwärzter Text aus Versionen vor 1.0.2 lesbar, ohne dass ihn ein Programm
+    anzeigt oder die Suche ihn findet. Beim Schwärzen entfällt er aus der neuen Datei.
+    """
+    import fitz
+
+    with fitz.open(path) as doc:
+        if not doc.is_pdf or doc.needs_pass:
+            return False
+        offen, verknuepft = [doc.pdf_trailer(compressed=True)], set()
+        while offen:
+            for xref in map(int, re.findall(r"(\d+) \d+ R\b", offen.pop())):
+                if xref not in verknuepft and 0 < xref < doc.xref_length():
+                    verknuepft.add(xref)
+                    offen.append(doc.xref_object(xref, compressed=True))
+        return any(
+            _ZEIGT_TEXT.search(doc.xref_stream(xref) or b"")
+            for xref in range(1, doc.xref_length())
+            if xref not in verknuepft and doc.xref_is_stream(xref)
+        )
+
+
+_ZEIGT_TEXT = re.compile(rb"[)\]>]\s*(?:T[jJ]\b|['\"](?=\s|$))")
+
+
+def _keep_annotation_layers(doc) -> None:
+    """Überträgt die Ebene von Kommentaren und Formularfeldern auf deren Darstellung.
+
+    bake() übernimmt nur die Darstellung. Ohne diesen Schritt würde Ausgeblendetes sichtbar.
+    """
+    for page in doc:
+        for xref, *_ in page.annot_xrefs():
+            art, ebene = doc.xref_get_key(xref, "OC")
+            if art == "null":
+                continue
+            art, bild = doc.xref_get_key(xref, "AP/N")
+            if art == "xref" and not doc.xref_is_stream(int(bild.split()[0])):
+                art, bild = "dict", doc.xref_object(int(bild.split()[0]), compressed=True)
+            if art == "dict":  # je Zustand eine Darstellung, etwa bei Ankreuzfeldern
+                zustand = doc.xref_get_key(xref, "AS")[1]
+                bild = next((wert for name, wert in _entries(bild) if name == _decoded(zustand)), "")
+            if not re.fullmatch(r"\d+ \d+ R", bild.strip()):
+                continue
+            # Eigene Kopie, denn dieselbe Darstellung kann auch zu sichtbaren Kommentaren gehören.
+            alt, neu = int(bild.split()[0]), doc.get_new_xref()
+            _replace_object(doc, neu, [e for e in _entries(doc.xref_object(alt, compressed=True)) if e[0] in _FORM],
+                            doc.xref_stream_raw(alt))
+            innen, eigene = doc.xref_get_key(neu, "OC")
+            if innen == "xref":  # beide müssen eingeblendet sein
+                ebene = f"<</Type/OCMD/OCGs[{eigene} {ebene}]/P/AllOn>>"
+            doc.xref_set_key(neu, "OC", ebene)
+            doc.xref_set_key(xref, "AP", f"<</N {neu} 0 R>>")
 
 
 # Ersatztexte für Vorlesehilfen stehen in Objekten (/Alt, /ActualText) und in Markierungen
@@ -455,8 +574,79 @@ _KATALOG = {"Type", "Version", "Extensions", "Pages", "OCProperties", "Lang", "P
             "ViewerPreferences", "OutputIntents"}
 _SEITE = {"Type", "Parent", "Resources", "Contents", "Group", "Rotate", "UserUnit",
           "MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox"}
+_SEITENBAUM = {"Type", "Parent", "Kids", "Count", "Resources", "MediaBox", "CropBox", "Rotate"}
 _FORM = {"Type", "Subtype", "FormType", "BBox", "Matrix", "Resources", "Group", "OC",
          "Length", "Filter", "DecodeParms"}
+_BILD = {"Type", "Subtype", "Width", "Height", "ColorSpace", "BitsPerComponent", "Intent", "ImageMask", "Mask",
+         "Decode", "Interpolate", "SMask", "SMaskInData", "Matte", "OC", "Length", "Filter", "DecodeParms"}
+# Diese Objekte gehören nie zur Ebenenverwaltung, auch wenn ein Eintrag auf sie zeigt.
+_KEINE_EBENE = {"/Catalog", "/Pages", "/Page", "/Annot", "/Font", "/FontDescriptor", "/Encoding", "/XObject",
+                "/Pattern", "/ExtGState", "/StructTreeRoot", "/StructElem", "/Sig"}
+_BAUSTEIN = re.compile(r"\s+|<<|>>|[\[\]]|<[0-9A-Fa-f\s]*>|/[^\s<>()\[\]{}/%]*|[^\s<>()\[\]{}/%]+")
+
+
+def _decoded(name: str) -> str:
+    """Name ohne Schrägstrich, Sonderzeichen wie #20 aufgelöst."""
+    return re.sub(r"#([0-9A-Fa-f]{2})", lambda m: chr(int(m[1], 16)), name.strip().removeprefix("/"))
+
+
+def _entries(objekt: str) -> List[Tuple[str, str]]:
+    """Einträge der obersten Ebene eines Verzeichnisses als (Name, Wert im Rohtext).
+
+    xref_set_key() lehnt Namen mit Leerzeichen ab und versteht Schrägstriche als Pfad.
+    """
+    eintraege: List[List[str]] = []
+    pos, tiefe = objekt.index("<<") + 2, 0
+    while pos < len(objekt):
+        if objekt[pos] == "(":
+            start, offen = pos, 0
+            while True:
+                offen += {"(": 1, ")": -1}.get(objekt[pos], 0)
+                pos += 2 if objekt[pos] == "\\" else 1
+                if not offen:
+                    break
+            teil = objekt[start:pos]
+        else:
+            fund = _BAUSTEIN.match(objekt, pos)
+            if fund is None:
+                raise ValueError(f"Unlesbares PDF-Objekt an Stelle {pos}")
+            teil, pos = fund.group(), fund.end()
+        if teil == ">>" and not tiefe:
+            break
+        if teil[0] == "/" and not tiefe and (not eintraege or eintraege[-1][1].strip()):
+            eintraege.append([teil, ""])
+            continue
+        tiefe += {"<<": 1, "[": 1, ">>": -1, "]": -1}.get(teil, 0)
+        eintraege[-1][1] += teil
+    return [(_decoded(name), wert) for name, wert in eintraege]
+
+
+def _keep_entries(doc, xref: int, erlaubt=None) -> None:
+    """Entfernt Einträge, die nicht in ``erlaubt`` stehen, ohne Vorgabe nur bekannte Zusatzangaben."""
+    objekt = doc.xref_object(xref, compressed=True)
+    if not objekt.startswith("<<"):
+        return
+    eintraege = _entries(objekt)
+    bleibt = [(name, wert) for name, wert in eintraege
+              if (name in erlaubt if erlaubt else name not in {"Metadata", "PieceInfo", "AF"})]
+    if len(bleibt) < len(eintraege):
+        _replace_object(doc, xref, bleibt)
+
+
+def _replace_object(doc, xref: int, eintraege: List[Tuple[str, str]], strom: Optional[bytes] = None) -> None:
+    """Schreibt ein Verzeichnis neu und behält dessen Datenstrom, den update_object() verwerfen kann."""
+    if strom is None and doc.xref_is_stream(xref):
+        strom = doc.xref_stream_raw(xref)
+    doc.update_object(xref, "<<" + "".join(f"/{_encoded(name)} {wert}" for name, wert in eintraege) + ">>")
+    if strom is not None:
+        doc.update_stream(xref, strom, compress=False, new=True)
+        for name, wert in eintraege:  # der Strom ist noch gepackt, update_stream() hat das ausgetragen
+            if name in {"Filter", "DecodeParms"}:
+                doc.xref_set_key(xref, name, wert)
+
+
+def _encoded(name: str) -> str:
+    return re.sub(r"[^!-~]|[#<>()\[\]{}/%]", lambda m: f"#{ord(m[0]):02X}", name)
 
 
 def _clear_layer_texts(doc, ebenen: str) -> str:
@@ -467,9 +657,8 @@ def _clear_layer_texts(doc, ebenen: str) -> str:
     offen, gesehen = [ebenen, *(f"{xref} 0 R" for xref in einzelne)], set()
     while offen:
         for xref in map(int, re.findall(r"(\d+) \d+ R\b", offen.pop())):
-            # Nur Angaben zu Ebenen, keine Seiten, Schriften oder Datenströme. Ind, Ttl und Org sind Arten von /User.
-            if (xref in gesehen or arten.get(xref) not in ("null", "/OCG", "/OCMD", "/Ind", "/Ttl", "/Org")
-                    or doc.xref_is_stream(xref)):
+            # Nur Angaben zu Ebenen, keine Seiten, Schriften oder Datenströme.
+            if xref in gesehen or xref not in arten or arten[xref] in _KEINE_EBENE or doc.xref_is_stream(xref):
                 continue
             gesehen.add(xref)
             objekt = doc.xref_object(xref, compressed=True)
@@ -488,21 +677,19 @@ def _remove_hidden_content(doc) -> None:
     # geschwärzte Stellen sind darin bereits entfernt.
     doc.scrub(hidden_text=False, redactions=False)
     doc.set_toc([])
+    _remove_pattern_text(doc)
     erlaubt = {doc.pdf_catalog(): _KATALOG, **{page.xref: _SEITE for page in doc}}
     seiteninhalte = {xref for page in doc for xref in page.get_contents()}
     for xref in range(1, doc.xref_length()):
-        schluessel = set(doc.xref_get_keys(xref))
-        if xref in erlaubt:
-            weg = schluessel - erlaubt[xref]
-        elif doc.xref_get_key(xref, "Subtype")[1] == "/Form":
-            weg = schluessel - _FORM
-        else:
-            weg = schluessel & {"Metadata", "PieceInfo", "AF"}
-        for eintrag in weg:
-            doc.xref_set_key(xref, eintrag, "null")
+        art, unterart = (doc.xref_get_key(xref, name)[1] for name in ("Type", "Subtype"))
+        _keep_entries(doc, xref, erlaubt.get(xref) or (
+            _SEITENBAUM if art == "/Pages" else {"/Form": _FORM, "/Image": _BILD}.get(unterart)))
         objekt = doc.xref_object(xref, compressed=True)
         if (neu := _ERSATZTEXT.sub("", objekt)) != objekt:
-            doc.update_object(xref, neu)
+            if neu.startswith("<<"):
+                _replace_object(doc, xref, _entries(neu))
+            else:
+                doc.update_object(xref, neu)
         if xref in seiteninhalte or doc.xref_is_xobject(xref):
             inhalt = doc.xref_stream(xref) or b""
             neu = _MARKIERUNG.sub(lambda m: m[1] + (b" BMC" if m[2] == b"BDC" else b" MP"), inhalt)
@@ -510,6 +697,29 @@ def _remove_hidden_content(doc) -> None:
                 doc.update_stream(xref, neu)
     if ebenen := getattr(doc, "dokuzen_ebenen", None):
         doc.xref_set_key(doc.pdf_catalog(), "OCProperties", ebenen)
+
+
+def _remove_pattern_text(doc) -> None:
+    """Entfernt Text aus Füllmustern. Die Suche findet ihn dort nicht, er bliebe also unbemerkt stehen."""
+    for xref in range(1, doc.xref_length()):
+        if doc.xref_get_key(xref, "PatternType")[1] != "1" or not doc.xref_is_stream(xref):
+            continue
+        # Eine Hilfsseite mit demselben Inhalt, denn MuPDF bearbeitet nur Seiten.
+        seite = doc.new_page()
+        inhalt = doc.get_new_xref()
+        doc.update_object(inhalt, "<<>>")
+        doc.update_stream(inhalt, doc.xref_stream(xref) or b"", new=True)
+        doc.xref_set_key(seite.xref, "Contents", f"{inhalt} 0 R")
+        art, mittel = doc.xref_get_key(xref, "Resources")
+        doc.xref_set_key(seite.xref, "Resources", mittel if art != "null" else "<<>>")
+        seite = doc.reload_page(seite)
+        if extract_page_text_and_char_rects(seite)[0].strip():
+            grenze = 1e6
+            seite.add_redact_annot((-grenze, -grenze, grenze, grenze), fill=False)
+            seite.apply_redactions(images=0, graphics=0, text=0)
+            doc.update_stream(xref, seite.read_contents())
+            doc.xref_set_key(xref, "Resources", doc.xref_get_key(seite.xref, "Resources")[1])
+        doc.delete_page(seite.number)
 
 
 def char_bboxes_to_rects(char_bboxes: List[Tuple[float, float, float, float]]) -> List[Tuple[float, float, float, float]]:

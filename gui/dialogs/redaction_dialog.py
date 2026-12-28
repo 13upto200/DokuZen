@@ -22,7 +22,7 @@ from PySide6.QtGui import QColor
 from utils.logger import LoggerMixin
 from core.redaction import (
     RedactionDetector, RedactionApplier, Match, SensitiveType,
-    extract_page_text_and_char_rects, open_for_redaction
+    extract_page_text_and_char_rects, has_unlinked_text, open_for_redaction
 )
 from core.pdf import PDFReader
 
@@ -45,6 +45,7 @@ class RedactionDialog(QDialog, LoggerMixin):
         self._detector = RedactionDetector()
         self._applier = RedactionApplier()
         self._matches: List[Match] = []
+        self._unlinked_text = False
         self._initial_file = initial_file
         
         self._setup_ui()
@@ -229,6 +230,7 @@ class RedactionDialog(QDialog, LoggerMixin):
     def _reset_matches(self):
         """Verwirft alte Treffer, sobald eine andere Datei gewählt ist."""
         self._matches.clear()
+        self._unlinked_text = False
         self._update_table()
         self._btn_redact.setEnabled(False)
         self._status.setText("Bitte die PDF scannen")
@@ -261,6 +263,7 @@ class RedactionDialog(QDialog, LoggerMixin):
         
         # PDF lesen und scannen
         try:
+            self._unlinked_text = has_unlinked_text(input_path)
             doc = open_for_redaction(input_path)
             try:
                 self._matches.clear()
@@ -297,7 +300,17 @@ class RedactionDialog(QDialog, LoggerMixin):
         
         count = len(self._matches)
         self._status.setText(f"{count} Treffer gefunden")
-        self._btn_redact.setEnabled(count > 0)
+        self._btn_redact.setEnabled(count > 0 or self._unlinked_text)
+        if self._unlinked_text:
+            self._status.setText(f"{count} Treffer gefunden, dazu nicht mehr angezeigter Text")
+            QMessageBox.warning(
+                self, "Nicht mehr angezeigter Text",
+                "Diese PDF enthält Text, den kein Programm mehr anzeigt und den die Suche nicht prüfen "
+                "kann. Das kommt zum Beispiel vor, wenn sie mit einer Version vor 1.0.2 geschwärzt wurde. "
+                "Der geschwärzte Text kann dann noch auslesbar sein.\n\n"
+                "Mit „Schwärzen“ entsteht eine Kopie ohne diesen Text, auch ohne ausgewählte Treffer. "
+                "Bereits weitergegebene Dateien enthalten ihn weiterhin."
+            )
     
     def _update_table(self):
         """Aktualisiert die Ergebnis-Tabelle."""
@@ -363,7 +376,7 @@ class RedactionDialog(QDialog, LoggerMixin):
         """Schwärzt ausgewählte Treffer."""
         selected = self._get_selected_matches()
         
-        if not selected:
+        if not selected and not self._unlinked_text:
             QMessageBox.warning(self, "Fehler", "Keine Treffer ausgewählt.")
             return
         
@@ -427,4 +440,5 @@ class RedactionDialog(QDialog, LoggerMixin):
                 )
         else:
             self._status.setText("Fehler beim Schwärzen")
-            QMessageBox.critical(self, "Fehler", "Schwärzung fehlgeschlagen.")
+            QMessageBox.critical(
+                self, "Fehler", f"Schwärzung fehlgeschlagen.\n\n{self._applier.last_error}".strip())
